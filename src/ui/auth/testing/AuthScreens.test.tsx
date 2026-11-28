@@ -49,7 +49,8 @@ describe('Create account (phone)', () => {
   })
 
   it('draws leaves in both corners on the phone entry page, and only top right elsewhere', async () => {
-    const bottomLeft = () => document.querySelector('svg[viewBox="-40 690 250 230"]')
+    // The bottom-left corner is the same two-leaf picture, turned 180 degrees.
+    const bottomLeft = () => document.querySelector('svg[viewBox="0 0 220 200"].rotate-180')
     const { user } = renderWithAuth(<AuthScreens />)
     expect(bottomLeft()?.getAttribute('class')).not.toMatch(/(^|\s)hidden(\s|$)/)
     await user.click(screen.getByRole('tab', { name: 'Sign in' }))
