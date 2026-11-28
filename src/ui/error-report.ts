@@ -111,7 +111,7 @@ export function currentEnvironment(): ReportEnvironment {
   }
 }
 
-function platformName(platform: string): string {
+export function platformName(platform: string): string {
   if (platform === 'ios') return 'iOS'
   if (platform === 'android') return 'Android'
   return 'Web'

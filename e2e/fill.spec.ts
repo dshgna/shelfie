@@ -22,6 +22,8 @@ async function openReview(page: Page): Promise<Locator> {
   await dialog.getByRole('textbox', { name: 'Order text' }).fill('Invented order text')
   await dialog.getByRole('button', { name: 'Read my orders' }).click()
   await expect(dialog.getByRole('heading', { name: 'Review 5 Items' })).toBeVisible()
+  // Review opens on the rows to check; these tests use every row.
+  await dialog.getByRole('tab', { name: /^All/ }).click()
   return dialog
 }
 
@@ -186,9 +188,9 @@ test('adding tops up a match, adds new items and says what happened', async ({ p
   const dialog = await openReview(page)
   await expect(row(dialog, 'Oat Shampoo')).toContainText('Tops up Oat Shampoo')
   await dialog.getByRole('button', { name: 'Add 4 to my shelves' }).click()
-  await expect(dialog.getByRole('heading', { name: 'All Done' })).toBeFocused()
+  await expect(dialog.getByRole('heading', { name: /^4 items on your shelves$/i })).toBeFocused()
   await expect(dialog.getByRole('status')).toHaveText(
-    '3 new items added to your shelves. 1 item you already had topped up. 1 left out as a gift, a return or unticked.',
+    '1 marked as gift or return, so I left it off.',
   )
 
   const open = page.getByRole('button', { name: 'Fill my shelves' })

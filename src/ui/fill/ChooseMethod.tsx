@@ -10,16 +10,17 @@
 import { useId } from 'react'
 import { Mascot } from '../Mascot'
 import { PlanLabel } from '../PlanLabel'
-import type { ImportMethod, MethodIcon, WiredMethodId } from './import-methods'
+import type { ImportMethod, MethodIcon as MethodIconName, WiredMethodId } from './import-methods'
 
 export const QUESTION = 'How do you want to fill your shelves?'
 
 const STROKE =
   'fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:2]'
 
-function Icon({ name }: { name: MethodIcon }) {
+/** A method's line icon (also on the scan screen's method row). */
+export function MethodIcon({ name, size = 24 }: { name: MethodIconName; size?: number }) {
   return (
-    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" className={STROKE}>
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" className={STROKE}>
       {name === 'copy' && (
         <>
           <rect x="8" y="8" width="12" height="12" rx="2" />
@@ -86,7 +87,7 @@ function MethodCard({
           planned ? 'bg-surface-2 text-muted' : 'bg-eu-20 text-accent'
         }`}
       >
-        <Icon name={method.icon} />
+        <MethodIcon name={method.icon} />
       </span>
       <button
         type="button"

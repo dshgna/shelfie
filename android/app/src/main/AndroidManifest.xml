@@ -38,4 +38,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Fill my shelves: Scan (the camera, in the app only). -->
+    <uses-permission android:name="android.permission.CAMERA" />
 </manifest>

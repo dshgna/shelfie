@@ -6,6 +6,7 @@ export const STEP_NAMES = [
   'Shelves',
   'Shopping',
   'Fill My Shelves',
+  'Scan',
   'Review',
   'Item details',
   'Account settings',

@@ -8,6 +8,7 @@ import { startOfToday } from '../domain/dates'
 import { routineFor } from '../domain/routine'
 import { needsExpiry, needsRestock } from '../domain/status'
 import type { ItemRepository } from '../storage/repository'
+import type { SettingsRepository } from '../storage/settings-repository'
 import { Filters, NO_FILTERS, type FilterState, type ShowFilter } from './Filters'
 import { FillDialog } from './fill/FillDialog'
 import { Header } from './Header'
@@ -67,12 +68,19 @@ function sorted(values: Iterable<string>): string[] {
 
 interface AppShellProps {
   repository: ItemRepository
+  /** The user's preferences (the scan tip's "Got it"). */
+  settings?: SettingsRepository
   householdId: string
   /** Opens Account settings (from the header's account menu). */
   onOpenAccount?: () => void
 }
 
-export function AppShell({ repository, householdId, onOpenAccount = () => {} }: AppShellProps) {
+export function AppShell({
+  repository,
+  settings,
+  householdId,
+  onOpenAccount = () => {},
+}: AppShellProps) {
   const { items, loaded } = useItems(repository, householdId)
   const changeQuantity = useChangeQuantity(repository)
   const [page, setPage] = useState<Page>('inventory')
@@ -313,6 +321,7 @@ export function AppShell({ repository, householdId, onOpenAccount = () => {} }: 
       {fillOpen && (
         <FillDialog
           repository={repository}
+          settings={settings}
           items={items}
           householdId={householdId}
           today={today}

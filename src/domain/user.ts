@@ -20,11 +20,13 @@ export type Theme = 'system' | 'light' | 'dark'
  */
 export interface UserPrefs {
   theme: Theme
+  /** Pressed "Got it" on the scan screen's first-time tip, so it no longer shows. */
+  scanTipDismissed: boolean
 }
 
 /** Preferences for a new user: follow the device's theme. A new object each time. */
 export function defaultUserPrefs(): UserPrefs {
-  return { theme: 'system' }
+  return { theme: 'system', scanTipDismissed: false }
 }
 
 function isTheme(value: unknown): value is Theme {
@@ -42,6 +44,7 @@ export function mergeUserPrefs(saved: unknown): UserPrefs {
   if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return prefs
   const fields = saved as Record<string, unknown>
   if (isTheme(fields.theme)) prefs.theme = fields.theme
+  if (typeof fields.scanTipDismissed === 'boolean') prefs.scanTipDismissed = fields.scanTipDismissed
   return prefs
 }
 

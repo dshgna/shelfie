@@ -18,7 +18,7 @@ const syncing = {
   householdId: 'household-1',
   createdAt: '2026-11-15T09:30:00.000Z',
   schemaVersion: CURRENT_SCHEMA_VERSION,
-  userPrefs: { theme: 'dark' },
+  userPrefs: { theme: 'dark', scanTipDismissed: false },
   syncOn: true,
   keySalt: 'ZXhhbXBsZS1zYWx0',
   kdfParams: { algorithm: 'PBKDF2-SHA256', iterations: 600_000, keyLengthBits: 256 },
@@ -87,7 +87,7 @@ describe('UserPrefs', () => {
   })
 
   it('defaults to the system theme', () => {
-    expect(defaultUserPrefs()).toEqual({ theme: 'system' })
+    expect(defaultUserPrefs()).toEqual({ theme: 'system', scanTipDismissed: false })
   })
 
   it('gives a new object each time, so changing one never changes another', () => {
@@ -107,7 +107,7 @@ describe('newUser', () => {
       householdId: 'household-9',
       createdAt: '2026-11-15T09:30:00.000Z',
       schemaVersion: CURRENT_SCHEMA_VERSION,
-      userPrefs: { theme: 'system' },
+      userPrefs: { theme: 'system', scanTipDismissed: false },
       syncOn: false,
     })
   })
@@ -138,15 +138,18 @@ describe('mergeUserPrefs', () => {
     { case: 'a theme of the wrong type', saved: { theme: 1 } },
     { case: "a theme that doesn't exist", saved: { theme: 'sepia' } },
   ])('gives the defaults for $case', ({ saved }) => {
-    expect(mergeUserPrefs(saved)).toEqual({ theme: 'system' })
+    expect(mergeUserPrefs(saved)).toEqual({ theme: 'system', scanTipDismissed: false })
   })
 
   it.each(['system', 'light', 'dark'] as const)('keeps the valid theme %s', (theme) => {
-    expect(mergeUserPrefs({ theme })).toEqual({ theme })
+    expect(mergeUserPrefs({ theme })).toEqual({ theme, scanTipDismissed: false })
   })
 
   it('drops unknown keys', () => {
-    expect(mergeUserPrefs({ theme: 'dark', fontSize: 'large' })).toEqual({ theme: 'dark' })
+    expect(mergeUserPrefs({ theme: 'dark', fontSize: 'large' })).toEqual({
+      theme: 'dark',
+      scanTipDismissed: false,
+    })
   })
 
   it('gives a new object each call, never the one passed in', () => {
@@ -156,5 +159,14 @@ describe('mergeUserPrefs', () => {
     expect(mergeUserPrefs(undefined)).not.toBe(mergeUserPrefs(undefined))
     merged.theme = 'light'
     expect(saved.theme).toBe('dark')
+  })
+})
+
+describe('the scan tip choice', () => {
+  it('keeps a saved true or false, and is false for anything else', () => {
+    expect(mergeUserPrefs({ scanTipDismissed: true }).scanTipDismissed).toBe(true)
+    expect(mergeUserPrefs({ scanTipDismissed: false }).scanTipDismissed).toBe(false)
+    expect(mergeUserPrefs({ scanTipDismissed: 'yes' }).scanTipDismissed).toBe(false)
+    expect(mergeUserPrefs({}).scanTipDismissed).toBe(false)
   })
 })

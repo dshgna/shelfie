@@ -30,6 +30,8 @@ async function openReview(page: Page): Promise<Locator> {
   await dialog.getByRole('textbox', { name: 'Order text' }).fill('Invented order: 2 things')
   await dialog.getByRole('button', { name: 'Read my orders' }).click()
   await expect(dialog.getByRole('heading', { name: 'Review 5 Items' })).toBeVisible()
+  // Review opens on the rows to check; these tests use every row.
+  await dialog.getByRole('tab', { name: /^All/ }).click()
   return dialog
 }
 
@@ -149,14 +151,14 @@ test('Fill my shelves: review, edit one row, mark a gift, add, and see the Done 
   await expect(add).toHaveText('Add 3 to my shelves')
 
   await add.click()
-  await expect(dialog.getByRole('heading', { name: 'All Done' })).toBeFocused()
+  await expect(dialog.getByRole('heading', { name: /^3 items on your shelves$/i })).toBeFocused()
   await expect(
     dialog.getByRole('list', { name: 'Steps' }).getByRole('listitem').last(),
   ).toHaveAttribute('aria-current', 'step')
   // Rice Water Toner and Gentle Gel Wash are new, Oat Shampoo is topped up, and Lemon
   // Washing-Up Liquid and Lavender Bath Salts are left out.
   await expect(dialog.getByRole('status')).toHaveText(
-    '2 new items added to your shelves. 1 item you already had topped up. 2 left out as gifts, returns or unticked.',
+    '2 marked as gift or return, so I left them off.',
   )
 
   await dialog.getByRole('button', { name: 'See my shelves' }).click()

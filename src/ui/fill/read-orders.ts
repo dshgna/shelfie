@@ -17,8 +17,11 @@ export interface ReadOrdersReply {
   rows: unknown[]
 }
 
-/** Invented rows only (privacy rule 6). Dates are relative to today so estimates stay sensible. */
-function exampleRows(today: string): unknown[] {
+/**
+ * Invented rows only (privacy rule 6). Dates are relative to today so estimates stay sensible.
+ * Also the scan reader's mock reply (read-scans.ts).
+ */
+export function exampleRows(today: string): unknown[] {
   return [
     {
       name: 'Oat Shampoo',

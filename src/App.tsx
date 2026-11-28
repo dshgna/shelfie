@@ -3,8 +3,10 @@ import { appBasePath, currentBuild, isResetPasswordPath } from './app-paths'
 import { useAuth } from './auth/useAuth'
 import { startOfToday } from './domain/dates'
 import { createDexieItemRepository } from './storage/dexie-repository'
+import { createDexieSettingsRepository } from './storage/dexie-settings-repository'
 import { openUserProfile } from './storage/firstRun'
 import type { ItemRepository } from './storage/repository'
+import type { SettingsRepository } from './storage/settings-repository'
 import { AccountSettings, PrivacySettings } from './ui/account/AccountSettings'
 import { ACCOUNT_MENU_ID } from './ui/account/AccountMenu'
 import { AppShell } from './ui/AppShell'
@@ -86,6 +88,7 @@ export default function App() {
 function SignedInApp({ userId }: { userId: string }) {
   const [shelves, setShelves] = useState<{
     repository: ItemRepository
+    settings: SettingsRepository
     householdId: string
   } | null>(null)
   const [screen, setScreen] = useState<'shelves' | 'account' | 'privacy'>('shelves')
@@ -103,7 +106,8 @@ function SignedInApp({ userId }: { userId: string }) {
         close = () => db.close()
         const repository = createDexieItemRepository(db, { now: () => new Date().toISOString() })
         await seedExamplesForE2e(repository, household.id, startOfToday(new Date()))
-        if (!closed) setShelves({ repository, householdId: household.id })
+        const settings = createDexieSettingsRepository(db, { userId, householdId: household.id })
+        if (!closed) setShelves({ repository, settings, householdId: household.id })
       })
       .catch((error: unknown) => {
         if (!closed) setFailure(error)
@@ -128,6 +132,7 @@ function SignedInApp({ userId }: { userId: string }) {
       <div hidden={screen !== 'shelves'}>
         <AppShell
           repository={shelves.repository}
+          settings={shelves.settings}
           householdId={shelves.householdId}
           onOpenAccount={() => setScreen('account')}
         />

@@ -3,18 +3,25 @@
 //
 // Every method is 'planned' until its feature ships: a planned method is greyed out, says
 // Planned, is aria-disabled and does nothing when pressed. Switching one on is changing its status
-// here to 'now'. Only methods whose screen exists can be 'now' (the WiredMethodId type): Paste or
-// upload orders opens the Orders step, Add each item opens the item editor. The others have no
-// screen yet, so their type allows only 'planned'.
+// here to 'now'. Only methods whose screen exists can be 'now' (the WiredMethodId type): Scan opens
+// the camera, Paste or upload orders the Orders step, Add each item the item editor. The others
+// have no screen yet, so their type allows only 'planned'.
+//
+// Scan is on in the phone app only (Capacitor.isNativePlatform()): on the web, at any width, it
+// stays Planned and points to the app (owner, 28 Nov 2026).
 
-export type WiredMethodId = 'paste' | 'add'
-export type PlannedOnlyMethodId = 'scan' | 'screenshots' | 'email' | 'store'
+import { Capacitor } from '@capacitor/core'
+
+export type WiredMethodId = 'scan' | 'paste' | 'add'
+export type PlannedOnlyMethodId = 'screenshots' | 'email' | 'store'
 export type ImportMethodId = WiredMethodId | PlannedOnlyMethodId
 export type MethodStatus = 'now' | 'planned'
 export type MethodIcon = 'copy' | 'image' | 'pencil' | 'mail' | 'store' | 'camera'
 
 interface MethodBase {
   name: string
+  /** The one-word label on the scan screen's method row (singular). */
+  short: string
   /** The one line under the name. */
   line: string
   /** On the web, where it differs (Scan points to the phone app). */
@@ -32,6 +39,7 @@ export type ImportMethod =
 export const IMPORT_METHODS: readonly ImportMethod[] = [
   {
     id: 'scan',
+    short: 'Scan',
     name: 'Scan receipts and barcodes',
     line: 'Point at a receipt or a product barcode.',
     webLine: 'In the Shelfie phone app.',
@@ -41,6 +49,7 @@ export const IMPORT_METHODS: readonly ImportMethod[] = [
   },
   {
     id: 'paste',
+    short: 'Paste',
     name: 'Paste or upload orders',
     line: 'Paste an order email, or upload a PDF receipt or invoice.',
     icon: 'copy',
@@ -49,6 +58,7 @@ export const IMPORT_METHODS: readonly ImportMethod[] = [
   },
   {
     id: 'screenshots',
+    short: 'Screenshot',
     name: 'Upload screenshots',
     line: 'Choose screenshots of your orders from Photos.',
     icon: 'image',
@@ -57,6 +67,7 @@ export const IMPORT_METHODS: readonly ImportMethod[] = [
   },
   {
     id: 'add',
+    short: 'Add item',
     name: 'Add each item',
     line: 'Type items in one at a time.',
     icon: 'pencil',
@@ -65,6 +76,7 @@ export const IMPORT_METHODS: readonly ImportMethod[] = [
   },
   {
     id: 'email',
+    short: 'Email',
     name: 'Connect email',
     line: 'Shelfie reads order receipts from Gmail or Outlook.',
     icon: 'mail',
@@ -73,6 +85,7 @@ export const IMPORT_METHODS: readonly ImportMethod[] = [
   },
   {
     id: 'store',
+    short: 'Store',
     name: 'Connect to a store',
     line: 'Shelfie reads your order history from a shop account.',
     icon: 'store',
@@ -81,7 +94,12 @@ export const IMPORT_METHODS: readonly ImportMethod[] = [
   },
 ]
 
-const WIRED: readonly WiredMethodId[] = ['paste', 'add']
+const WIRED: readonly WiredMethodId[] = ['scan', 'paste', 'add']
+
+/** Methods on by themselves in this build: Scan in the phone app. */
+export function builtInMethods(native: boolean): Set<WiredMethodId> {
+  return new Set<WiredMethodId>(native ? ['scan'] : [])
+}
 
 /** The methods for a layout: the phone shows Scan first; the web shows it last, pointing to the app. */
 export function methodsFor(
@@ -90,7 +108,7 @@ export function methodsFor(
   methods: readonly ImportMethod[] = IMPORT_METHODS,
 ): ImportMethod[] {
   const withStatus = methods.map((method): ImportMethod => {
-    if (method.id === 'paste' || method.id === 'add') {
+    if (method.id === 'scan' || method.id === 'paste' || method.id === 'add') {
       return now.has(method.id) ? { ...method, status: 'now' } : method
     }
     return method
@@ -101,8 +119,8 @@ export function methodsFor(
 }
 
 /**
- * The e2e build only (Vite mode 'e2e'): `?methods=paste,add` switches those methods on, so the
- * Orders, Review and Done flow and Add each item can still be tested before they ship. Ignored in
+ * The e2e build only (Vite mode 'e2e'): `?methods=scan,paste,add` switches those methods on, so
+ * Scan, the Orders, Review and Done flow and Add each item can be tested in a browser. Ignored in
  * every other mode, and only wired methods can be named.
  */
 export function methodOverrides(mode: string, search: string): Set<WiredMethodId> {
@@ -116,10 +134,13 @@ export function methodOverrides(mode: string, search: string): Set<WiredMethodId
   )
 }
 
-/** This build's switched-on methods (none outside the e2e build). */
+/** This build's switched-on methods: Scan in the phone app, plus the e2e build's switch. */
 export function currentMethodOverrides(): Set<WiredMethodId> {
-  return methodOverrides(
-    import.meta.env.MODE,
-    typeof window === 'undefined' ? '' : window.location.search,
-  )
+  return new Set([
+    ...builtInMethods(Capacitor.isNativePlatform()),
+    ...methodOverrides(
+      import.meta.env.MODE,
+      typeof window === 'undefined' ? '' : window.location.search,
+    ),
+  ])
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   IMPORT_METHODS,
+  builtInMethods,
   methodOverrides,
   methodsFor,
   type ImportMethod,
@@ -26,16 +27,27 @@ describe('the import methods', () => {
     expect(JSON.stringify(IMPORT_METHODS)).not.toMatch(/coming soon|claude/i)
   })
 
-  it('only Paste and Add each item can be switched on (their screens exist)', () => {
+  it('only Scan, Paste and Add each item can be switched on (their screens exist)', () => {
     // A 'now' status for a method without a screen does not type-check:
-    // @ts-expect-error Scan has no screen yet, so it can only be 'planned'.
-    const scan: ImportMethod = { ...IMPORT_METHODS[0], id: 'scan', status: 'now' }
-    expect(scan.id).toBe('scan')
-    const all = methodsFor(false, new Set<WiredMethodId>(['paste', 'add']))
+    // @ts-expect-error Connect email has no screen yet, so it can only be 'planned'.
+    const email: ImportMethod = { ...IMPORT_METHODS[4], id: 'email', status: 'now' }
+    expect(email.id).toBe('email')
+    const all = methodsFor(false, new Set<WiredMethodId>(['scan', 'paste', 'add']))
     expect(all.filter((method) => method.status === 'now').map((method) => method.id)).toEqual([
+      'scan',
       'paste',
       'add',
     ])
+  })
+
+  it('Scan is on in the phone app, and Planned on the web at any width', () => {
+    const scanIn = (wide: boolean, native: boolean) =>
+      methodsFor(wide, builtInMethods(native)).find((method) => method.id === 'scan')?.status
+    expect(scanIn(false, true)).toBe('now')
+    expect(scanIn(false, false)).toBe('planned')
+    expect(scanIn(true, false)).toBe('planned')
+    // Nothing else is switched on by the phone app.
+    expect([...builtInMethods(true)]).toEqual(['scan'])
   })
 
   it('the phone lists Scan first; the web lists it last', () => {
@@ -47,7 +59,7 @@ describe('the import methods', () => {
 describe('the e2e-only ?methods= switch', () => {
   it('works in the e2e build, for wired methods only', () => {
     expect([...methodOverrides('e2e', '?methods=paste,add')]).toEqual(['paste', 'add'])
-    expect([...methodOverrides('e2e', '?methods=scan,email,add')]).toEqual(['add'])
+    expect([...methodOverrides('e2e', '?methods=scan,email,add')]).toEqual(['scan', 'add'])
     expect([...methodOverrides('e2e', '')]).toEqual([])
   })
 

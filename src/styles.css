@@ -164,3 +164,17 @@
   padding-right: env(safe-area-inset-right);
 }
 @custom-variant short (@media (max-height: 700px));
+
+/* dark: the app's dark mode, however it was chosen (the system, or the theme button). For the few
+   places that must stay dark in both themes, such as the camera screen: ink is dark in light mode,
+   bg is dark in dark mode. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) & {
+      @slot;
+    }
+  }
+  :root[data-theme='dark'] & {
+    @slot;
+  }
+}
