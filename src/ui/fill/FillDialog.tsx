@@ -62,6 +62,7 @@ import { LogoJar } from '../Header'
 import { Leaves } from '../Leaves'
 import { ChooseMethod } from './ChooseMethod'
 import { currentMethodOverrides, methodsFor, type WiredMethodId } from './import-methods'
+import { recordStep } from '../steps'
 
 type Step = 'choose' | 'orders' | 'review' | 'done'
 type Method = 'paste' | 'each'
@@ -730,6 +731,10 @@ export function FillDialog({
   const wide = useWide()
   // Choose a method comes first, for everyone (first run and the Fill my shelves button).
   const [step, setStep] = useState<Step>('choose')
+  // The error screen's "Last steps" (steps.ts).
+  useEffect(() => {
+    if (step === 'review') recordStep('Review')
+  }, [step])
   const [rows, setRows] = useState<ReviewRow[]>([])
   const [saving, setSaving] = useState(false)
   const [done, setDone] = useState('')

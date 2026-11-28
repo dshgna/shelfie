@@ -11,6 +11,7 @@ import { AppShell } from './ui/AppShell'
 import { AuthScreens, type AuthView } from './ui/auth/AuthScreens'
 import { Loading } from './ui/Loading'
 import { seedExamplesForE2e } from './ui/seed'
+import { recordStep } from './ui/steps'
 import { Unavailable } from './ui/Unavailable'
 
 /** The reset email's link opens /app/reset-password/ (with or without the trailing slash). */
@@ -42,7 +43,7 @@ export default function App() {
   }, [status])
 
   if (status === 'loading') return <Loading />
-  if (status === 'unavailable') return <Unavailable />
+  if (status === 'unavailable') return <Unavailable kind="settings" />
 
   if (status === 'signedIn' && user) {
     if (resetting) {
@@ -112,6 +113,12 @@ function SignedInApp({ userId }: { userId: string }) {
       close()
     }
   }, [userId])
+
+  // The error screen's "Last steps" (steps.ts): screen names only.
+  useEffect(() => {
+    if (screen === 'account') recordStep('Account settings')
+    if (screen === 'privacy') recordStep('Privacy')
+  }, [screen])
 
   if (failure) throw failure
   if (!shelves) return <Loading />

@@ -22,6 +22,7 @@ import { StatsHeader } from './StatsHeader'
 import { useFirstRunFill } from './first-run'
 import { Loading } from './Loading'
 import { FILL_BUTTON_ID } from './MainActions'
+import { recordStep } from './steps'
 import { useChangeQuantity } from './useChangeQuantity'
 import { useItems } from './useItems'
 
@@ -115,6 +116,17 @@ export function AppShell({ repository, householdId, onOpenAccount = () => {} }: 
     )
     return { restock, expiring, attention, sectionCounts }
   }, [items, today])
+
+  // The error screen's "Last steps" (steps.ts): screen names only, never a shelf or item name.
+  useEffect(() => {
+    recordStep(page === 'inventory' ? 'Shelves' : 'Shopping')
+  }, [page])
+  useEffect(() => {
+    if (fillOpen) recordStep('Fill My Shelves')
+  }, [fillOpen])
+  useEffect(() => {
+    if (editorTarget) recordStep('Item details')
+  }, [editorTarget])
 
   // Focus the new item's "Open … to edit" button once its row exists.
   useEffect(() => {
