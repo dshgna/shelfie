@@ -10,7 +10,9 @@ import { needsExpiry, needsRestock } from '../domain/status'
 import type { ItemRepository } from '../storage/repository'
 import type { BarcodeCacheStore } from '../storage/barcode-cache'
 import type { SettingsRepository } from '../storage/settings-repository'
-import { Filters, NO_FILTERS, type FilterState, type ShowFilter } from './Filters'
+import { NO_FILTERS, type FilterState, type ShowFilter } from './filter-state'
+import { BottomNav } from './BottomNav'
+import { UpNext } from './UpNext'
 import { FillDialog } from './fill/FillDialog'
 import { Header } from './Header'
 import { ItemEditor, type EditorTarget } from './ItemEditor'
@@ -23,7 +25,7 @@ import { shelvesFor } from './shelf-view'
 import { StatsHeader } from './StatsHeader'
 import { useFirstRunFill } from './first-run'
 import { Loading } from './Loading'
-import { FILL_BUTTON_ID } from './MainActions'
+import { focusFillButton } from './MainActions'
 import { recordStep } from './steps'
 import { useChangeQuantity } from './useChangeQuantity'
 import { useItems } from './useItems'
@@ -61,10 +63,6 @@ function Sprout() {
       />
     </svg>
   )
-}
-
-function sorted(values: Iterable<string>): string[] {
-  return [...new Set(values)].filter((v) => v !== '').sort((a, b) => a.localeCompare(b))
 }
 
 interface AppShellProps {
@@ -111,7 +109,6 @@ export function AppShell({
   const [section, setSection] = useState<SectionKey | 'all'>('all')
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState<FilterState>(NO_FILTERS)
-  const [panelOpen, setPanelOpen] = useState(false)
 
   const today = startOfToday(new Date())
   const stats = useMemo(() => {
@@ -152,26 +149,19 @@ export function AppShell({
   }, [focusItemId, items])
 
   const routine = useMemo(() => routineFor(items, today), [items, today])
-  // As in the prototype's filtersActive: search, Show, Where and Brand (not sort or section).
-  const filtersActive =
-    query.trim() !== '' ||
-    filters.show !== 'all' ||
-    filters.place !== 'all' ||
-    filters.brand !== 'all'
+  // Search, or a summary chip's Show filter (the filter row was removed in the 28 Nov design).
+  const filtersActive = query.trim() !== '' || filters.show !== 'all'
 
   const categories = useMemo(
     () => shelvesFor(items, { query, section, filters }, today),
     [items, query, section, filters, today],
   )
 
-  const places = useMemo(() => sorted(items.map((item) => item.location)), [items])
-  const brands = useMemo(() => sorted(items.map((item) => item.brand)), [items])
-
-  // The stats chips set the Show filter, as in the prototype, and bring Inventory forward.
+  // The summary chips set the Show filter, as in the prototype, and bring the shelves forward;
+  // pressing the same chip again shows everything.
   const show = (value: ShowFilter) => {
-    setFilters({ ...filters, show: value })
+    setFilters({ ...filters, show: filters.show === value ? 'all' : value })
     setPage('inventory')
-    if (value !== 'all' && value !== 'attention') setPanelOpen(true)
   }
 
   // No empty shelves (and no Fill my shelves) until the items have loaded: Loading meanwhile.
@@ -193,25 +183,33 @@ export function AppShell({
           />
         </div>
       </div>
-      <div data-scroll-region className="relative min-h-0 flex-1 overflow-y-auto safe-bottom">
+      <div data-scroll-region className="relative min-h-0 flex-1 overflow-y-auto md:safe-bottom">
         <main className="mx-auto flex max-w-[70rem] flex-col gap-3.5 px-4 pb-14 md:gap-5 md:px-8">
-          <StatsHeader
-            total={items.length}
-            restock={stats.restock}
-            expiring={stats.expiring}
-            attention={stats.attention}
-            onShow={show}
-          />
+          <div className="grid grid-cols-1 gap-3.5 md:gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+            <StatsHeader
+              total={items.length}
+              restock={stats.restock}
+              expiring={stats.expiring}
+              attention={stats.attention}
+              onShow={show}
+              onFill={() => setFillOpen(true)}
+              onShopNow={() => setPage('shopping')}
+            />
+            <UpNext items={items} today={today} />
+          </div>
           <Tabs selectedKey={page} onSelectionChange={(key: Key) => setPage(key as Page)}>
-            <TabList aria-label="Pages" className="flex flex-wrap gap-x-1 border-b border-line">
+            {/* The page tabs on md and up; the phone has the bottom bar instead. */}
+            <TabList
+              aria-label="Pages"
+              className="hidden flex-wrap gap-x-1 border-b border-line md:flex"
+            >
               <Tab
                 id="inventory"
                 className={({ isSelected }) =>
                   `${PAGE_TAB} ${isSelected ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`
                 }
               >
-                Inventory
-                <span className="text-xs font-medium">{items.length}</span>
+                Shelves
               </Tab>
               <Tab
                 id="shopping"
@@ -219,7 +217,7 @@ export function AppShell({
                   `${PAGE_TAB} ${isSelected ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`
                 }
               >
-                Shopping
+                Shopping list
                 <span className="rounded-full bg-warn-bg px-2 py-0.5 text-[13px] text-warn">
                   {stats.restock}
                   <span className="sr-only"> items to buy</span>
@@ -266,34 +264,17 @@ export function AppShell({
                     </Tab>
                   ))}
                 </TabList>
-                <Filters
-                  filters={filters}
-                  onChange={setFilters}
-                  attention={stats.attention}
-                  places={places}
-                  brands={brands}
-                  panelOpen={panelOpen}
-                  onPanelOpenChange={setPanelOpen}
-                />
                 {['all', ...SECTIONS.map((s) => s.key)].map((key) => (
                   <TabPanel key={key} id={key} className={FOCUS}>
                     <Shelves
                       categories={categories}
                       empty={items.length === 0}
                       today={today}
-                      onChange={changeQuantity}
                       onOpen={(item) => setEditorTarget({ kind: 'edit', item })}
                       routine={{
                         routine,
                         filtersActive,
                         visible: key === 'all' || key === 'personal',
-                        onAddToStep: (group) =>
-                          setEditorTarget({
-                            kind: 'add',
-                            householdId,
-                            category: 'skincare',
-                            group,
-                          }),
                       }}
                     />
                   </TabPanel>
@@ -322,6 +303,13 @@ export function AppShell({
           </Tabs>
         </main>
       </div>
+      <BottomNav
+        page={page}
+        toBuy={stats.restock}
+        onPage={setPage}
+        onFill={() => setFillOpen(true)}
+        onOpenAccount={onOpenAccount}
+      />
       {fillOpen && (
         <FillDialog
           repository={repository}
@@ -333,7 +321,7 @@ export function AppShell({
           onClose={() => {
             setFillOpen(false)
             // Back to the Fill my shelves button, also when it opened by itself on empty shelves.
-            requestAnimationFrame(() => document.getElementById(FILL_BUTTON_ID)?.focus())
+            requestAnimationFrame(focusFillButton)
           }}
           onAddEach={() => {
             setFillOpen(false)

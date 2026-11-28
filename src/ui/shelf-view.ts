@@ -5,7 +5,7 @@
 import { daysUntil, type IsoDate } from '../domain/dates'
 import { CATEGORIES, DEFAULT_GROUPS, type Category, type Group, type Item } from '../domain/item'
 import { needsExpiry, needsRestock, stockLeft } from '../domain/status'
-import type { FilterState } from './Filters'
+import type { FilterState } from './filter-state'
 import { SECTIONS, type SectionKey } from './sections'
 
 /** Category headings, from the prototype's CATS labels. */

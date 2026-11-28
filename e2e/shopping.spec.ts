@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { FAKE_SUPABASE_ORIGIN, openSignedIn } from './fake-supabase'
+import { FAKE_SUPABASE_ORIGIN, openSignedIn, showPage } from './fake-supabase'
 
-// The Shopping tab, on the app's invented example items. Their links use the reserved .example
+// The shopping list (Shopping list tab, or Shopping in the phone's bottom bar), on the app's
+// invented example items. Their links use the reserved .example
 // domain; the tests never open them.
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] })
@@ -21,7 +22,7 @@ test('Shop now opens the Shopping tab, grouped by shop with the unlinked items l
 
 test('opens only https links, in a new tab, without opener or referrer', async ({ page }) => {
   await openSignedIn(page)
-  await page.getByRole('tab', { name: /Shopping/ }).click()
+  await showPage(page, 'shopping')
   const links = page.getByRole('tabpanel').getByRole('link')
   await expect(links).not.toHaveCount(0)
   for (const link of await links.all()) {
@@ -35,7 +36,7 @@ test('opens only https links, in a new tab, without opener or referrer', async (
 
 test('Copy list copies the list on a tap and says so', async ({ page }) => {
   await openSignedIn(page)
-  await page.getByRole('tab', { name: /Shopping/ }).click()
+  await showPage(page, 'shopping')
   const panel = page.getByRole('tabpanel')
   await panel.getByRole('button', { name: 'Copy list' }).click()
   await expect(panel.getByRole('status')).toHaveText('Shopping list copied')
@@ -46,7 +47,7 @@ test('Copy list copies the list on a tap and says so', async ({ page }) => {
 
 test('ticks an item, changes how many, and adds it to stock', async ({ page }) => {
   await openSignedIn(page)
-  await page.getByRole('tab', { name: /Shopping/ }).click()
+  await showPage(page, 'shopping')
   const panel = page.getByRole('tabpanel')
   const add = panel.getByRole('button', { name: /checked to stock/ })
   await expect(add).toBeDisabled()
@@ -62,9 +63,9 @@ test('ticks an item, changes how many, and adds it to stock', async ({ page }) =
   await expect(panel.getByRole('status')).toHaveText('1 item restocked')
   await expect(panel.getByText('Oat Shampoo', { exact: true })).toHaveCount(0)
 
-  await page.getByRole('tab', { name: /Inventory/ }).click()
+  await showPage(page, 'shelves')
   const row = page.getByRole('listitem').filter({ hasText: 'Oat Shampoo' })
-  await expect(row.locator('[aria-live]')).toHaveText('3 left')
+  await expect(row).toContainText('3 left')
 })
 
 test('every control is at least 44px and nothing leaves our origin', async ({ page, baseURL }) => {
@@ -78,7 +79,7 @@ test('every control is at least 44px and nothing leaves our origin', async ({ pa
     if (from !== origin && from !== FAKE_SUPABASE_ORIGIN) foreign.push(url)
   })
   await openSignedIn(page)
-  await page.getByRole('tab', { name: /Shopping/ }).click()
+  await showPage(page, 'shopping')
   const panel = page.getByRole('tabpanel')
   await panel.getByRole('button', { name: 'Copy list' }).click()
   await panel.getByRole('button', { name: 'Copy corner-shop.example links' }).click()

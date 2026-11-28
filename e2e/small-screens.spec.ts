@@ -1,12 +1,13 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './guard'
 import {
+  accountMenuButton,
   FAKE_SUPABASE_ORIGIN,
-  TEST_EMAIL,
-  TEST_PASSWORD,
   fakeSupabase,
   openSignedIn,
   recoveryHash,
+  TEST_EMAIL,
+  TEST_PASSWORD,
 } from './fake-supabase'
 
 // Small screens (docs/development.md): at 320x568 and 390x844 no screen scrolls sideways, and each
@@ -106,7 +107,7 @@ const SCREENS: Screen[] = [
     name: 'Account settings',
     open: async (page) => {
       await openSignedIn(page)
-      await page.getByRole('button', { name: 'Account menu' }).click()
+      await accountMenuButton(page).click()
       await page.getByRole('menuitem', { name: 'Account settings' }).click()
     },
     primary: (page) => page.getByRole('button', { name: 'Sign out' }),

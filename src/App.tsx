@@ -10,7 +10,7 @@ import { openUserProfile } from './storage/firstRun'
 import type { ItemRepository } from './storage/repository'
 import type { SettingsRepository } from './storage/settings-repository'
 import { AccountSettings, PrivacySettings } from './ui/account/AccountSettings'
-import { ACCOUNT_MENU_ID } from './ui/account/AccountMenu'
+import { focusAccountMenu } from './ui/account/AccountMenu'
 import { AppShell } from './ui/AppShell'
 import { AuthScreens, type AuthView } from './ui/auth/AuthScreens'
 import { Loading } from './ui/Loading'
@@ -148,7 +148,7 @@ function SignedInApp({ userId }: { userId: string }) {
           onClose={() => {
             setScreen('shelves')
             // Back to the menu button that opened Account settings, once it is shown again.
-            requestAnimationFrame(() => document.getElementById(ACCOUNT_MENU_ID)?.focus())
+            requestAnimationFrame(focusAccountMenu)
           }}
           onOpenPrivacy={() => setScreen('privacy')}
         />

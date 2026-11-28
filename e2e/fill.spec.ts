@@ -201,7 +201,7 @@ test('adding tops up a match, adds new items and says what happened', async ({ p
   const shampoo = page
     .locator('li')
     .filter({ has: page.getByRole('button', { name: 'Open Oat Shampoo to edit' }) })
-  await expect(shampoo.locator('[aria-live]')).toHaveText('2 left')
+  await expect(shampoo).toContainText('2 left')
   for (const name of ['Rice Water Toner', 'Gentle Gel Wash', 'Lemon Washing-Up Liquid']) {
     await expect(page.getByRole('button', { name: `Open ${name} to edit` })).toBeVisible()
   }

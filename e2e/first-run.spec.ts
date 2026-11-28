@@ -1,7 +1,12 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { expect, test } from './guard'
-import { FAKE_SUPABASE_ORIGIN, TEST_PASSWORD, fakeSupabase } from './fake-supabase'
+import {
+  FAKE_SUPABASE_ORIGIN,
+  TEST_PASSWORD,
+  accountMenuButton,
+  fakeSupabase,
+} from './fake-supabase'
 
 // First run (owner, 28 Nov 2026): real accounts start with empty shelves, and empty shelves open
 // Fill my shelves first, on Choose a method, where every method is Planned and greyed out.
@@ -108,7 +113,7 @@ test('Close shows the empty Shelves screen; a reload shows Fill my shelves again
   const dialog = await startNewAccount(page)
   await dialog.getByRole('button', { name: 'Close Fill my shelves' }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole('tab', { name: /Inventory/ })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Summary' })).toBeVisible()
   await expect(page.getByText(/A blank shelf!/)).toBeVisible()
   await page.reload()
   await expect(dialogOf(page).getByText(QUESTION)).toBeVisible()
@@ -146,7 +151,7 @@ test('a second account in the same browser starts empty and sees Fill my shelves
   await editor.getByRole('button', { name: 'Save item' }).click()
   await expect(page.getByRole('button', { name: 'Open Bamboo Toothbrush to edit' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Account menu' }).click()
+  await accountMenuButton(page).click()
   await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await createAccount(page, 'second-person@example.test')
   await expect(dialogOf(page).getByText(QUESTION)).toBeVisible()

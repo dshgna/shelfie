@@ -1,30 +1,23 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openSignedIn } from './fake-supabase'
+import { openSignedIn, search } from './fake-supabase'
 
-// The skincare routine on the Inventory tab, with the app's invented example items:
+// The skincare routine on the shelves (home page design, 28 Nov 2026: no Gap cards; the line
+// under the heading says what is missing), with the app's invented example items:
 // Cleansing Balm (step 1), Gel Cleanser (step 2) and Eye Cream (an extra, expired 12 days ago).
 
 const routine = (page: Page) => page.getByRole('region', { name: 'Skincare Routine' })
 
-const STEPS = [
-  'Step 1 · Oil Cleanser',
-  'Step 2 · Water Cleanser',
-  'Step 3 · Toner',
-  'Step 4 · Essence',
-  'Step 5 · Serum or Ampoule',
-  'Step 6 · Moisturiser',
-  'Step 7 · Sun Protection',
-]
-
-test('shows the steps in order, then the extras, with how many are covered', async ({ page }) => {
+test('shows the stocked steps in order, then the extras, with how many are covered', async ({
+  page,
+}) => {
   await openSignedIn(page)
   const section = routine(page)
-  await expect(section.getByRole('heading', { name: 'Skincare Routine' })).toBeVisible()
-  await expect(
-    section.getByText('2 of 7 steps stocked. 5 to go for the full Korean routine.'),
-  ).toBeVisible()
+  await expect(section.getByRole('heading', { name: /Skincare Routine/i })).toBeVisible()
+  // The phone says "2 of 7 steps"; md and up say which are missing.
+  const line = section.getByText(/^2 of 7 steps/).filter({ visible: true })
+  await expect(line).toHaveText(/^2 of 7 steps(| stocked\. 5 steps are missing\.)$/)
   const labels = await section.locator(':scope > ul > li > p:first-child').allTextContents()
-  expect(labels).toEqual([...STEPS, 'Eye Cream'])
+  expect(labels).toEqual(['Step 1 · Oil Cleanser', 'Step 2 · Water Cleanser', 'Eye Cream'])
 })
 
 test('each item shows its status in words and an icon, not colour alone', async ({ page }) => {
@@ -48,36 +41,20 @@ test('each item shows its status in words and an icon, not colour alone', async 
   ).toHaveCount(1)
 })
 
-test('an empty step is a Gap card whose button adds a product to that step', async ({ page }) => {
+test('an empty step has no card and no Add a product button', async ({ page }) => {
   await openSignedIn(page)
-  const section = routine(page)
-  await expect(section.getByText('Gap', { exact: true })).toHaveCount(5)
-
-  await section.getByRole('button', { name: 'Add a product to Step 4 · Essence' }).click()
-  const editor = page.getByRole('dialog', { name: 'Add Item' })
-  await expect(editor.getByRole('button', { name: /Shelf/ })).toContainText('Skincare')
-  await expect(editor.getByRole('button', { name: /Group/ })).toContainText('Step 4 · Essence')
-  await expect(editor.getByRole('textbox', { name: 'Name' })).toBeFocused()
-
-  await editor.getByRole('textbox', { name: 'Name' }).fill('Green Tea Essence')
-  await editor.getByRole('button', { name: 'Save item' }).click()
-  await expect(editor).toBeHidden()
-  await expect(
-    section.getByText('3 of 7 steps stocked. 4 to go for the full Korean routine.'),
-  ).toBeVisible()
-  await expect(
-    section.getByRole('button', { name: 'Add a product to Step 4 · Essence' }),
-  ).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Open Green Tea Essence to edit' })).toBeFocused()
-})
-
-test('with a search, steps without a match and gaps are hidden', async ({ page }) => {
-  await openSignedIn(page)
-  await page.getByRole('searchbox').fill('cleans')
   const section = routine(page)
   await expect(section.getByText('Gap', { exact: true })).toHaveCount(0)
+  await expect(section.getByRole('button', { name: /^Add a product/ })).toHaveCount(0)
+  await expect(section.locator(':scope > ul > li')).toHaveCount(3)
+})
+
+test('with a search, steps without a match are hidden', async ({ page }) => {
+  await openSignedIn(page)
+  await search(page, 'cleans')
+  const section = routine(page)
   await expect(section.locator(':scope > ul > li')).toHaveCount(2)
-  await page.getByRole('searchbox').fill('dish soap')
+  await search(page, 'dish soap')
   await expect(routine(page)).toHaveCount(0)
 })
 
@@ -90,17 +67,17 @@ test('shows under All and Personal Care, not under other sections', async ({ pag
   await expect(routine(page)).toBeVisible()
 })
 
-test('routine controls are at least 44px', async ({ page }) => {
+test('routine cards are targets at least 44px tall', async ({ page }) => {
   await openSignedIn(page)
   const small = await routine(page)
-    .locator('button')
+    .locator('[data-item-id]')
     .evaluateAll((els) =>
       els
         .filter((el) => {
           const box = el.getBoundingClientRect()
           return box.height < 44 || box.width < 44
         })
-        .map((el) => el.getAttribute('aria-label') ?? el.textContent),
+        .map((el) => el.textContent),
     )
   expect(small).toEqual([])
 })

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { plusDays } from '../../domain/dates'
 import type { Item } from '../../domain/item'
 import { TODAY, makeItem } from '../../domain/testing/helpers/fixtures'
-import { NO_FILTERS, type FilterState } from '../Filters'
+import { NO_FILTERS, type FilterState } from '../filter-state'
 import { CATEGORY_LABELS, shelvesFor, type View } from '../shelf-view'
 
 function view(overrides: Partial<Omit<View, 'filters'>> & { filters?: Partial<FilterState> } = {}) {

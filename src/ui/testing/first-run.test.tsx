@@ -80,7 +80,7 @@ describe('AppShell on start', () => {
 
   it('shelves with items: the shelves, no Fill my shelves', async () => {
     renderWithAuth(<AppShell repository={repository(true)} householdId={SEED_HOUSEHOLD_ID} />)
-    expect(await screen.findByRole('tab', { name: /Inventory/ })).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'Summary' })).toBeTruthy()
     expect(screen.queryByRole('dialog', { name: 'Fill my shelves' })).toBeNull()
   })
 })

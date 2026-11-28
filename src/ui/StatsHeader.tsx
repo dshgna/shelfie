@@ -1,15 +1,28 @@
 import { Button } from 'react-aria-components'
 import { Mascot, type Mood } from './Mascot'
-import type { ShowFilter } from './Filters'
+import { FILL_BUTTON_PHONE_ID, MainActions } from './MainActions'
+import type { ShowFilter } from './filter-state'
 
-// Ported from the prototype's renderStats. The canvas also shows "ethical picks": left out,
-// because no ratings source has been chosen (design rules).
+// The summary card (home page design, 28 Nov 2026; first ported from the prototype's
+// renderStats). Phone: the jar and its line, then Fill my shelves and Shop now inside the card,
+// then the chips. Web: a bigger jar, the line in title case and a sentence under the count (the
+// main actions are in the header). The chips still narrow the shelves (to restock, expiring).
+// The design also shows "ethical picks": left out, because no ratings source has been chosen
+// (design rules).
 
 const LABEL: Record<Mood, string> = {
   sleepy: 'Nothing to do',
   party: 'Restocked',
   worried: 'Running low',
   happy: 'Well stocked',
+}
+
+/** The web's title case (design: "Running Low"). */
+const WEB_LABEL: Record<Mood, string> = {
+  sleepy: 'Nothing to Do',
+  party: 'Restocked',
+  worried: 'Running Low',
+  happy: 'Well Stocked',
 }
 
 const CHIP =
@@ -21,9 +34,20 @@ interface StatsHeaderProps {
   expiring: number
   attention: number
   onShow: (show: ShowFilter) => void
+  /** The main actions, shown inside the card on the phone. */
+  onFill: () => void
+  onShopNow: () => void
 }
 
-export function StatsHeader({ total, restock, expiring, attention, onShow }: StatsHeaderProps) {
+export function StatsHeader({
+  total,
+  restock,
+  expiring,
+  attention,
+  onShow,
+  onFill,
+  onShopNow,
+}: StatsHeaderProps) {
   const mood: Mood = total === 0 ? 'sleepy' : restock > 0 ? 'worried' : 'happy'
   const pctOk = total ? Math.round(((total - attention) / total) * 100) : 100
   const gauge = mood === 'worried' ? Math.max(8, pctOk) : pctOk
@@ -37,13 +61,24 @@ export function StatsHeader({ total, restock, expiring, attention, onShow }: Sta
       <Button
         aria-label={`Shelfie says: ${label}. Show everything`}
         onPress={() => onShow('all')}
-        className="w-[52px] rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:row-span-2 md:w-[132px]"
+        className="w-[60px] rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:row-span-2 md:w-[150px]"
       >
         <Mascot mood={mood} gauge={gauge} onLedge />
       </Button>
       <div className="flex min-w-0 flex-col gap-0.5 md:self-end">
-        <p className="font-display text-xl leading-tight font-semibold md:text-[30px]">{label}</p>
-        <p className="text-sm text-muted md:text-[15px]">{total} items tracked</p>
+        <p className="font-display text-xl leading-tight font-semibold md:text-[34px]">
+          <span className="md:hidden">{label}</span>
+          <span className="hidden md:inline">{WEB_LABEL[mood]}</span>
+        </p>
+        <p className="text-sm text-muted md:text-[15px]">
+          {total} items tracked
+          {attention > 0 && (
+            <span className="hidden md:inline">. A few things need you this week.</span>
+          )}
+        </p>
+      </div>
+      <div className="col-span-2 flex md:hidden">
+        <MainActions onFill={onFill} onShopNow={onShopNow} fillId={FILL_BUTTON_PHONE_ID} />
       </div>
       <div className="col-span-2 flex flex-wrap gap-2 md:col-span-1 md:col-start-2 md:self-start">
         <Button className={CHIP} onPress={() => onShow('restock')}>

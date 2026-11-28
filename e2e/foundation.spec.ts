@@ -71,15 +71,10 @@ test('the service worker only controls /app/', async ({ page, context, baseURL }
   expect(atRoot).toEqual({ controlled: false, registration: false })
 })
 
-test('theme button cycles system, light, dark', async ({ page }) => {
+test('there is no theme button: the app follows the device (home page design, 28 Nov 2026)', async ({
+  page,
+}) => {
   await openSignedIn(page)
-  const button = page.getByRole('button', { name: /Theme:/ })
-  await expect(button).toHaveText('Theme: system')
-  await button.click()
-  await expect(button).toHaveText('Theme: light')
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-  await button.click()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await button.click()
+  await expect(page.getByRole('button', { name: /Theme/ })).toHaveCount(0)
   await expect(page.locator('html')).not.toHaveAttribute('data-theme')
 })

@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './guard'
-import { FAKE_SUPABASE_ORIGIN, openSignedIn } from './fake-supabase'
+import { FAKE_SUPABASE_ORIGIN, openSignedIn, setStock, showPage } from './fake-supabase'
 
 // The main flows end to end, on the app's invented example items and the mock order reader's
 // invented rows. Every test here fails on a request to another origin or a CSP violation (guard.ts).
@@ -53,7 +53,7 @@ test('adds a new item through the item editor', async ({ page }) => {
 
   const open = page.getByRole('button', { name: 'Open Bamboo Toothbrush to edit' })
   await expect(open).toBeVisible()
-  await expect(row(page, 'Bamboo Toothbrush').locator('[aria-live]')).toHaveText('4 left')
+  await expect(row(page, 'Bamboo Toothbrush')).toContainText('4 left')
   await expect(row(page, 'Bamboo Toothbrush')).toContainText('Pinecrest')
 
   // It was saved as typed: the editor reopens with the same values.
@@ -64,52 +64,31 @@ test('adds a new item through the item editor', async ({ page }) => {
   await expect(saved.getByRole('button', { name: /Shelf/ })).toContainText('Dental')
 })
 
-test('plus and minus change the count and the stock bar', async ({ page }) => {
+test('the stock set in the item editor shows on the card and in the summary', async ({ page }) => {
   await openSignedIn(page)
-  // Kitchen Sponges: 0 left, so its bar follows the count.
+  // Kitchen Sponges: 0 left, so out of stock and counted in "to restock".
   const sponges = row(page, 'Kitchen Sponges')
-  const count = sponges.locator('[aria-live]')
-  const meter = page.getByRole('meter', { name: 'Kitchen Sponges stock' })
-  const fillBar = meter.locator('div > div')
-  await expect(count).toHaveText('0 left')
-  await expect(meter).toHaveAttribute('aria-valuenow', '0')
-  await expect(fillBar).toHaveAttribute('style', /width: 0%/)
-
-  await page.getByRole('button', { name: 'Add one Kitchen Sponges' }).click()
-  await expect(count).toHaveText('1 left')
-  await expect(meter).not.toHaveAttribute('aria-valuenow', '0')
-  const one = Number(await meter.getAttribute('aria-valuenow'))
-  expect(one).toBeGreaterThan(0)
-  await expect(meter).toHaveAttribute('aria-valuetext', `${one}% left`)
-  await expect(fillBar).toHaveAttribute('style', new RegExp(`width: ${one}%`))
-
-  await page.getByRole('button', { name: 'Add one Kitchen Sponges' }).click()
-  await expect(count).toHaveText('2 left')
-  await expect
-    .poll(async () => Number(await meter.getAttribute('aria-valuenow')))
-    .toBeGreaterThan(one)
-
-  await page.getByRole('button', { name: 'Remove one Kitchen Sponges' }).click()
-  await page.getByRole('button', { name: 'Remove one Kitchen Sponges' }).click()
-  await expect(count).toHaveText('0 left')
-  await expect(meter).toHaveAttribute('aria-valuenow', '0')
-  await expect(fillBar).toHaveAttribute('style', /width: 0%/)
+  await expect(sponges).toContainText('Out of stock')
+  await expect(page.getByRole('button', { name: /3 to restock/ })).toBeVisible()
+  await setStock(page, 'Kitchen Sponges', 4)
+  await expect(sponges).not.toContainText('Out of stock')
+  await expect(page.getByRole('button', { name: /2 to restock/ })).toBeVisible()
+  await setStock(page, 'Kitchen Sponges', 0)
+  await expect(sponges).toContainText('Out of stock')
 })
 
 test('builds the shopping list from low stock and copies it', async ({ page }) => {
   await openSignedIn(page)
-  const shopping = page.getByRole('tab', { name: /Shopping/ })
-  await shopping.click()
+  await showPage(page, 'shopping')
   const panel = page.getByRole('tabpanel', { name: /Shopping/ })
   await expect(panel.getByRole('checkbox', { name: /Mint Toothpaste/ })).toHaveCount(0)
 
-  // Mint Toothpaste: 3 tubes, reorder at 1 left. Two fewer puts it on the list.
-  await page.getByRole('tab', { name: /Inventory/ }).click()
-  await page.getByRole('button', { name: 'Remove one Mint Toothpaste' }).click()
-  await page.getByRole('button', { name: 'Remove one Mint Toothpaste' }).click()
-  await expect(row(page, 'Mint Toothpaste').locator('[aria-live]')).toHaveText('1 left')
+  // Mint Toothpaste: 3 tubes, reorder at 1 left. Setting it to 1 puts it on the list.
+  await showPage(page, 'shelves')
+  await setStock(page, 'Mint Toothpaste', 1)
+  await expect(row(page, 'Mint Toothpaste')).toContainText('Low · 1 left')
 
-  await shopping.click()
+  await showPage(page, 'shopping')
   await expect(panel.getByRole('checkbox', { name: /Mint Toothpaste/ })).toBeAttached()
   await expect(panel.getByRole('checkbox', { name: /Oat Shampoo/ })).toBeAttached()
 
@@ -163,7 +142,7 @@ test('Fill my shelves: review, edit one row, mark a gift, add, and see the Done 
 
   await dialog.getByRole('button', { name: 'See my shelves' }).click()
   await expect(dialog).toBeHidden()
-  await expect(row(page, 'Rice Water Toner').locator('[aria-live]')).toHaveText('3 left')
+  await expect(row(page, 'Rice Water Toner')).toContainText('3 left')
   await expect(page.getByRole('button', { name: 'Open Gentle Gel Wash to edit' })).toBeVisible()
   await expect(
     page.getByRole('button', { name: 'Open Lemon Washing-Up Liquid to edit' }),

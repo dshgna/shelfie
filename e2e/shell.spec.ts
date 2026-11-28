@@ -15,18 +15,12 @@ test('main actions are the same size: 168px on web, equal halves on phone', asyn
   else expect(fill.width + shop.width).toBeGreaterThan((width - 32) * 0.9)
 })
 
-test('Shop now opens the Shopping tab', async ({ page }) => {
+test('Shop now opens the shopping list', async ({ page }) => {
   await openSignedIn(page)
-  const pages = page.getByRole('tablist', { name: 'Pages' })
-  await expect(pages.getByRole('tab', { name: /Inventory/ })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
   await page.getByRole('button', { name: 'Shop now' }).click()
-  await expect(pages.getByRole('tab', { name: /Shopping/ })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
+  await expect(
+    page.getByText('Set how many you are buying, tick what you bought, then add it to stock.'),
+  ).toBeVisible()
 })
 
 test('Fill my shelves opens its dialog, which closes back to the button', async ({ page }) => {
@@ -40,7 +34,9 @@ test('Fill my shelves opens its dialog, which closes back to the button', async 
   await expect(open).toBeFocused()
 })
 
-test('shelf sections are tabs, and the Filter button opens its panel', async ({ page }) => {
+test('shelf sections are tabs; there is no filter row (home page design, 28 Nov 2026)', async ({
+  page,
+}) => {
   await openSignedIn(page)
   const shelves = page.getByRole('tablist', { name: 'Shelves' })
   await shelves.getByRole('tab', { name: /Laundry/ }).click()
@@ -48,15 +44,19 @@ test('shelf sections are tabs, and the Filter button opens its panel', async ({ 
     'aria-selected',
     'true',
   )
-  const filter = page.getByRole('button', { name: /^Filter/ })
-  await expect(filter).toHaveAttribute('aria-expanded', 'false')
-  await filter.click()
-  await expect(filter).toHaveAttribute('aria-expanded', 'true')
-  await expect(page.getByRole('button', { name: /Sort: name/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Filter/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Needs attention/ })).toHaveCount(0)
 })
 
-test('the restock count in the summary sets the Show filter', async ({ page }) => {
+test('the restock chip narrows the shelves to what needs restocking; again shows all', async ({
+  page,
+}) => {
   await openSignedIn(page)
+  const gel = page.getByRole('button', { name: 'Open Gel Cleanser to edit' })
+  await expect(gel).toBeVisible()
   await page.getByRole('button', { name: /to restock/ }).click()
-  await expect(page.getByRole('button', { name: /Needs restocking/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open Oat Shampoo to edit' })).toBeVisible()
+  await expect(gel).toHaveCount(0)
+  await page.getByRole('button', { name: /to restock/ }).click()
+  await expect(gel).toBeVisible()
 })

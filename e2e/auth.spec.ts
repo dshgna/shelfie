@@ -27,7 +27,7 @@ async function expectNoAxeViolations(page: Page) {
   ).toEqual([])
 }
 
-const shelves = (page: Page) => page.getByRole('tab', { name: /Inventory/ })
+const shelves = (page: Page) => page.getByRole('region', { name: 'Summary' })
 
 for (const width of [390, 1280]) {
   const wide = width >= 1024
@@ -72,7 +72,6 @@ for (const width of [390, 1280]) {
 
       await page.getByRole('button', { name: 'Create account' }).click()
       await expect(shelves(page)).toBeVisible()
-      await expect(shelves(page)).toHaveAttribute('aria-selected', 'true')
       expect(calls.map((c) => `${c.method} ${c.path}`)).toContain('POST /auth/v1/signup')
       expect(page.url()).not.toContain('example.test')
     })

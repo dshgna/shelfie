@@ -195,6 +195,55 @@ export async function openSignedIn(page: Page, path = '/app/'): Promise<FakeCall
   await page.getByLabel('Email').fill(TEST_EMAIL)
   await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page.getByRole('tab', { name: /Inventory/ })).toBeVisible()
+  await expect(shelvesShown(page)).toBeVisible()
   return calls
+}
+
+// Helpers for the home page (design 28 Nov 2026), which differs by width: the phone has a bottom
+// bar (Shelves, Shopping, Fill shelves, More) and a search button; md and up have page tabs
+// (Shelves, Shopping list), a search field and the account button. Hidden controls are not in
+// the accessibility tree, so each helper finds the one that is showing.
+
+/** The signed-in home page's summary card: there once the shelves have loaded. */
+export function shelvesShown(page: Page) {
+  return page.getByRole('region', { name: 'Summary' })
+}
+
+/** Shows the shelves or the shopping list, through the bottom bar (phone) or the page tabs. */
+export async function showPage(page: Page, which: 'shelves' | 'shopping') {
+  const nav = page.getByRole('navigation', { name: 'Main' })
+  if (await nav.isVisible()) {
+    await (
+      which === 'shelves'
+        ? nav.getByRole('button', { name: 'Shelves', exact: true })
+        : nav.getByRole('button', { name: /Shopping/ })
+    ).click()
+  } else {
+    await page
+      .getByRole('tab', { name: which === 'shelves' ? /^Shelves$/ : /^Shopping list/ })
+      .click()
+  }
+}
+
+/** The button that opens the account menu: "Account menu" (md and up) or "More" (phone). */
+export function accountMenuButton(page: Page) {
+  return page
+    .getByRole('button', { name: 'Account menu' })
+    .or(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }))
+}
+
+/** Types into search, opening it first on the phone. */
+export async function search(page: Page, text: string) {
+  const box = page.getByRole('searchbox')
+  if (!(await box.isVisible())) await page.getByRole('button', { name: 'Search' }).click()
+  await box.fill(text)
+}
+
+/** Sets an item's stock in the item editor (the only place it changes since 28 Nov 2026). */
+export async function setStock(page: Page, name: string, count: number) {
+  await page.getByRole('button', { name: `Open ${name} to edit` }).click()
+  const editor = page.getByRole('dialog', { name: 'Edit Item' })
+  await editor.getByRole('textbox', { name: 'In stock' }).fill(String(count))
+  await editor.getByRole('button', { name: 'Save item' }).click()
+  await expect(editor).toBeHidden()
 }

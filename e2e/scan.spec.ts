@@ -1,6 +1,11 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './guard'
-import { FAKE_SUPABASE_ORIGIN, openSignedIn, type FakeCall } from './fake-supabase'
+import {
+  FAKE_SUPABASE_ORIGIN,
+  accountMenuButton,
+  openSignedIn,
+  type FakeCall,
+} from './fake-supabase'
 
 // Scan barcodes, end to end, in the e2e build: its fake scanner "reads" the barcodes listed in
 // ?scan= (src/lib/scanner/index.ts) and the fake Supabase answers the barcode-lookup function
@@ -74,7 +79,7 @@ test('a refused camera shows the calm screen with a way back', async ({ page }) 
 
 test('Account settings has the lookup switch, off by default, and it sticks', async ({ page }) => {
   await openSignedIn(page)
-  await page.getByRole('button', { name: 'Account menu' }).click()
+  await accountMenuButton(page).click()
   await page.getByRole('menuitem', { name: 'Account settings' }).click()
   const toggle = page.getByRole('switch', { name: 'Look up barcodes online' })
   await expect(toggle).not.toBeChecked()
@@ -104,7 +109,7 @@ test('Account settings has the lookup switch, off by default, and it sticks', as
     )
     .toBe('on')
   await page.reload()
-  await page.getByRole('button', { name: 'Account menu' }).click()
+  await accountMenuButton(page).click()
   await page.getByRole('menuitem', { name: 'Account settings' }).click()
   await expect(page.getByRole('switch', { name: 'Look up barcodes online' })).toBeChecked()
 })

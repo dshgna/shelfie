@@ -14,13 +14,36 @@ const ICON = {
   strokeLinejoin: 'round',
 } as const
 
-/** The Fill my shelves button's id, so focus can come back to it when the dialog closes. */
+/**
+ * The Fill my shelves buttons' ids (the web header's and the phone summary card's; only one shows
+ * at a time), so focus can come back to it when the dialog closes.
+ */
 export const FILL_BUTTON_ID = 'fill-my-shelves-button'
+export const FILL_BUTTON_PHONE_ID = 'fill-my-shelves-button-phone'
 
-export function MainActions({ onFill, onShopNow }: { onFill: () => void; onShopNow: () => void }) {
+/** Focuses whichever Fill my shelves button is showing. */
+export function focusFillButton() {
+  for (const id of [FILL_BUTTON_ID, FILL_BUTTON_PHONE_ID]) {
+    const button = document.getElementById(id)
+    if (button && button.offsetParent !== null) {
+      button.focus()
+      return
+    }
+  }
+}
+
+export function MainActions({
+  onFill,
+  onShopNow,
+  fillId = FILL_BUTTON_ID,
+}: {
+  onFill: () => void
+  onShopNow: () => void
+  fillId?: string
+}) {
   return (
     <div className="flex w-full gap-2 md:w-auto">
-      <Button id={FILL_BUTTON_ID} className={`${ACTION} border-accent bg-accent`} onPress={onFill}>
+      <Button id={fillId} className={`${ACTION} border-accent bg-accent`} onPress={onFill}>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" {...ICON}>
           <path d="M12 5v14M5 12h14" />
         </svg>

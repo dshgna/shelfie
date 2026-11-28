@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { expect, test } from './guard'
-import { FAKE_SUPABASE_ORIGIN, openSignedIn } from './fake-supabase'
+import { FAKE_SUPABASE_ORIGIN, accountMenuButton, openSignedIn } from './fake-supabase'
 
 // Account settings end to end at phone (390px) and web (1280px) widths, against the fake Supabase
 // backend. guard.ts fails any request to another origin (the fake project is answered in the
@@ -20,7 +20,7 @@ async function expectNoAxeViolations(page: Page) {
 }
 
 async function openAccount(page: Page) {
-  await page.getByRole('button', { name: 'Account menu' }).click()
+  await accountMenuButton(page).click()
   await page.getByRole('menuitem', { name: 'Account settings' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeFocused()
 }
@@ -42,8 +42,8 @@ for (const width of [390, 1280]) {
       )
       await expectNoAxeViolations(page)
       await page.getByRole('button', { name: wide ? 'Close' : 'Back to shelves' }).click()
-      await expect(page.getByRole('tab', { name: /Inventory/ })).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Account menu' })).toBeFocused()
+      await expect(page.getByRole('region', { name: 'Summary' })).toBeVisible()
+      await expect(accountMenuButton(page)).toBeFocused()
     })
 
     test('changes the password', async ({ page }) => {
@@ -78,7 +78,7 @@ for (const width of [390, 1280]) {
     test('signs out of this device and returns to Sign in', async ({ page }) => {
       const calls = await openSignedIn(page)
       if (wide) {
-        await page.getByRole('button', { name: 'Account menu' }).click()
+        await accountMenuButton(page).click()
         await page.getByRole('menuitem', { name: 'Sign out' }).click()
       } else {
         await openAccount(page)

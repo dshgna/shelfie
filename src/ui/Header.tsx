@@ -1,7 +1,7 @@
-import { Input, Label, SearchField } from 'react-aria-components'
+import { useState } from 'react'
+import { Button, Input, Label, SearchField } from 'react-aria-components'
 import { AccountMenu } from './account/AccountMenu'
 import { MainActions } from './MainActions'
-import { ThemeButton } from './ThemeButton'
 
 /** The small jar beside the wordmark (the design canvas's logo mark, no ledge). */
 export function LogoJar({ className = 'size-[34px] md:size-[44px]' }: { className?: string }) {
@@ -48,7 +48,31 @@ interface HeaderProps {
   onOpenAccount: () => void
 }
 
+function SearchIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="18"
+      height="18"
+      aria-hidden="true"
+      className="flex-none fill-none stroke-current [stroke-width:2] [stroke-linecap:round]"
+    >
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.5 4.5" />
+    </svg>
+  )
+}
+
+/**
+ * The home page header (design 28 Nov 2026). Web: the jar and wordmark, search, Fill my shelves
+ * and Shop now, and the account button (until the account design arrives). Phone: the jar and
+ * wordmark and a search button that shows the search field; the main actions are in the summary
+ * card and the account menu is under "More" in the bottom bar. No theme button: the app follows
+ * the device's theme.
+ */
 export function Header({ query, onQueryChange, onShopNow, onFill, onOpenAccount }: HeaderProps) {
+  const [searchOpen, setSearchOpen] = useState(false)
+  const searchShown = searchOpen || query !== ''
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
       <div className="mr-auto flex items-center gap-2 md:gap-2.5">
@@ -57,32 +81,36 @@ export function Header({ query, onQueryChange, onShopNow, onFill, onOpenAccount 
           Shelfie
         </h1>
       </div>
-      <div className="flex items-center gap-2 md:order-last">
-        <ThemeButton />
-        <AccountMenu onOpenAccount={onOpenAccount} />
-      </div>
+      <Button
+        aria-label={searchShown ? 'Hide search' : 'Search'}
+        aria-expanded={searchShown}
+        onPress={() => {
+          if (searchShown) onQueryChange('')
+          setSearchOpen(!searchShown)
+        }}
+        className="grid size-[44px] place-items-center rounded-xl border border-edge bg-surface text-ink hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:hidden"
+      >
+        <SearchIcon />
+      </Button>
       <SearchField
         value={query}
         onChange={onQueryChange}
-        className="flex min-h-[44px] w-full items-center gap-2 rounded-xl border border-edge bg-surface px-3 text-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent md:w-[300px]"
+        autoFocus={searchOpen}
+        className={`${searchShown ? 'flex' : 'hidden'} h-auto min-h-[44px] w-full items-center gap-2 rounded-xl border border-edge bg-surface px-3 text-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent md:flex md:w-[300px]`}
       >
         <Label className="sr-only">Search</Label>
-        <svg
-          viewBox="0 0 24 24"
-          width="18"
-          height="18"
-          aria-hidden="true"
-          className="flex-none fill-none stroke-current [stroke-width:2] [stroke-linecap:round]"
-        >
-          <circle cx="11" cy="11" r="6.5" />
-          <path d="M16 16l4.5 4.5" />
-        </svg>
+        <SearchIcon />
         <Input
           placeholder="Search items, shelves or notes"
           className="-my-px min-w-0 flex-1 self-stretch bg-transparent text-[max(1rem,16px)] text-ink outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
         />
       </SearchField>
-      <MainActions onFill={onFill} onShopNow={onShopNow} />
+      <div className="hidden md:flex">
+        <MainActions onFill={onFill} onShopNow={onShopNow} />
+      </div>
+      <div className="hidden md:block">
+        <AccountMenu onOpenAccount={onOpenAccount} />
+      </div>
     </header>
   )
 }
