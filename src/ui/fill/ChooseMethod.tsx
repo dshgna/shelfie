@@ -72,6 +72,30 @@ function MethodCard({
   const choose = () => {
     if (method.status === 'now') onChoose(method.id)
   }
+  // On the web, Scan (phone only) is a card, not a button: it can never be pressed there.
+  if (wide && method.phoneOnly) {
+    return (
+      <div
+        data-phone-only
+        className="relative flex min-w-0 flex-col justify-center gap-2 rounded-2xl border border-line bg-surface p-6"
+      >
+        <span
+          aria-hidden="true"
+          className="grid size-14 flex-none place-items-center rounded-xl bg-surface-2 text-muted"
+        >
+          <MethodIcon name={method.icon} />
+        </span>
+        <p className="m-0 text-[19px] leading-snug font-semibold text-muted">
+          {method.name}
+          <span className="sr-only">,</span>
+          <span className="absolute top-6 right-6">
+            <PlanLabel now={false} />
+          </span>
+        </p>
+        <p className="m-0 text-[15px] leading-normal text-muted">{line}</p>
+      </div>
+    )
+  }
   // The button holds only the name and the Planned label, so its accessible name is its own text
   // ("Paste or upload orders, Planned"); the line under it is its description. Its ::after
   // stretches over the whole card, so the card is the tap target, with the focus ring around it.

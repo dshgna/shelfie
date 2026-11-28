@@ -8,6 +8,7 @@ import { startOfToday } from '../domain/dates'
 import { routineFor } from '../domain/routine'
 import { needsExpiry, needsRestock } from '../domain/status'
 import type { ItemRepository } from '../storage/repository'
+import type { BarcodeCacheStore } from '../storage/barcode-cache'
 import type { SettingsRepository } from '../storage/settings-repository'
 import { Filters, NO_FILTERS, type FilterState, type ShowFilter } from './Filters'
 import { FillDialog } from './fill/FillDialog'
@@ -68,8 +69,10 @@ function sorted(values: Iterable<string>): string[] {
 
 interface AppShellProps {
   repository: ItemRepository
-  /** The user's preferences (the scan tip's "Got it"). */
+  /** The user's preferences (the scan tip's "Got it", barcode lookups on or off). */
   settings?: SettingsRepository
+  /** The device's barcode lookup cache. */
+  barcodeCache?: BarcodeCacheStore
   householdId: string
   /** Opens Account settings (from the header's account menu). */
   onOpenAccount?: () => void
@@ -78,6 +81,7 @@ interface AppShellProps {
 export function AppShell({
   repository,
   settings,
+  barcodeCache,
   householdId,
   onOpenAccount = () => {},
 }: AppShellProps) {
@@ -322,6 +326,7 @@ export function AppShell({
         <FillDialog
           repository={repository}
           settings={settings}
+          barcodeCache={barcodeCache}
           items={items}
           householdId={householdId}
           today={today}

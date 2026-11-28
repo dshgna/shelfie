@@ -48,3 +48,20 @@ curl -i -X POST "https://<project-ref>.supabase.co/functions/v1/signup" \
   --data-urlencode "website=" \
   --data-urlencode "form=end"
 ```
+
+### `barcode-lookup` (product names for scanned barcodes)
+
+`functions/barcode-lookup/`: the phone app's Scan screen posts `{"code": "<digits>"}` here, only when the person has turned on "Look up barcodes online" (CLAUDE.md rule 7). It checks the barcode (digits, length 8, 12, 13 or 14, check digit), asks Open Food Facts' universal product endpoint (`GET https://world.openfoodfacts.org/api/v3/product/<code>?product_type=all&fields=...`, which covers Open Food Facts, Open Beauty Facts, Open Pet Food Facts and Open Products Facts, following at most two redirects to those four hosts), and answers `{"status": "found", "source", "name", "brand"?, "quantity"?, "categories"}`, `{"status": "not_found"}` or `{"status": "error", "reason": "rate_limited" | "upstream" | "bad_request", "retryAfterSeconds"?}`.
+
+- JWT verification is on (`config.toml`): only signed-in Shelfie users can call it. CORS allows only the origins in the `APP_ORIGINS` secret.
+- Privacy: the request to Open Food Facts carries only the barcode number and two headers (`User-Agent: Shelfie/1.0 (hello@homeshelfie.com)`, `Accept: application/json`); nothing from the caller is forwarded. It never logs the barcode, the user, the IP, headers or bodies (at most `barcode-lookup: upstream failed (<status>)`), and stores nothing: no table, no storage. Open Food Facts needs no key, so `APP_ORIGINS` is its only secret.
+- Limits, best effort per function instance: an in-memory cache (found 24 hours, not found 1 hour, 500 entries), at most 10 upstream reads a minute (redirect hops count) and 20 requests a minute per user. Open Food Facts allows 15 product reads a minute per address, shared by everyone using this function; a shared limit will be needed at scale.
+- The logic is in `logic.ts`, tested by Vitest (`logic.test.ts`); `index.ts` is the Deno entry point.
+
+Deploy (the owner runs these; select the production project first with `supabase link`):
+
+```sh
+supabase link --project-ref <project-ref>
+supabase secrets set APP_ORIGINS="https://homeshelfie.com,capacitor://localhost,https://localhost,http://localhost:5173"
+supabase functions deploy barcode-lookup
+```

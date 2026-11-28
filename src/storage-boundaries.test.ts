@@ -17,6 +17,7 @@ const DEXIE_FREE = [
   './storage/memory-repository.ts',
   './storage/settings-repository.ts',
   './storage/memory-settings-repository.ts',
+  './storage/barcode-cache.ts',
 ]
 
 describe('storage boundaries', () => {

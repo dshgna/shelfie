@@ -88,7 +88,8 @@ for (const [width, height] of [
     }) => {
       await startNewAccount(page)
       const methods = cards(page)
-      await expect(methods).toHaveCount(6)
+      // Six on the phone; on the web Scan is a phone-only card, not a button.
+      await expect(methods).toHaveCount(width < 1024 ? 6 : 5)
       for (const card of await methods.all()) {
         await expect(card).toHaveAttribute('aria-disabled', 'true')
         await expect(card).toHaveAccessibleName(/, Planned$/)

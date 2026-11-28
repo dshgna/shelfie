@@ -62,7 +62,11 @@ describe('dexie settings repository', () => {
 
     db = openDb(name)
     const reopened = createDexieSettingsRepository(db, profile)
-    expect(await reopened.getUserPrefs()).toEqual({ theme: 'dark', scanTipDismissed: false })
+    expect(await reopened.getUserPrefs()).toEqual({
+      theme: 'dark',
+      scanTipDismissed: false,
+      barcodeLookup: 'ask',
+    })
     expect(await reopened.getHouseholdPrefs()).toEqual({ reorderDefaultShare: 0.75 })
   })
 
@@ -72,7 +76,11 @@ describe('dexie settings repository', () => {
     const first = createDexieSettingsRepository(db, profile)
     const second = createDexieSettingsRepository(db, profile)
     await first.updateUserPrefs({ theme: 'light' })
-    expect(await second.getUserPrefs()).toEqual({ theme: 'light', scanTipDismissed: false })
+    expect(await second.getUserPrefs()).toEqual({
+      theme: 'light',
+      scanTipDismissed: false,
+      barcodeLookup: 'ask',
+    })
     await second.updateHouseholdPrefs({ reorderDefaultShare: 0.5 })
     expect(await first.getHouseholdPrefs()).toEqual({ reorderDefaultShare: 0.5 })
   })

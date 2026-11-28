@@ -43,11 +43,14 @@ statichost.eu builds the site from `statichost.yml` (`npm ci && npm run build`).
 CLAUDE.md             project memory for Claude Code: decisions, privacy rules, conventions
 .claude/              Claude Code permissions (denies reading .env and key files)
 .vscode/              recommended extensions and editor settings
-docs/                 decision log; architecture, data model, threat model, privacy policy (planned)
+docs/                 decision log, privacy policy draft; architecture, data model, threat model (planned)
 src/                  app code (main.tsx, App.tsx, styles.css), built to dist/app and served at /app/
 site/                 landing page (static HTML and CSS, one small script), copied to the root of dist/ and served at /
 src/storage/          on-device database (IndexedDB through Dexie) and first-run setup; tests in src/storage/testing/
-supabase/             edge functions; no migration files yet (the encrypted-records tables and their migrations come when sync is built)
+                      barcodeCache table: barcode lookups cached on the device (found 90 days, not found 7); not user data, never exported or synced (EXPORTED_TABLES)
+src/lib/scanner/      the barcode scanner behind one interface: the phone's camera (@capacitor-mlkit/barcode-scanning) or a fake (tests, e2e build)
+src/lib/barcode/      barcode validation, the opt-in lookup through the barcode-lookup function, the queue, category mapping, rows for Review
+supabase/             edge functions (signup, barcode-lookup); no migration files yet (the encrypted-records tables and their migrations come when sync is built)
 security-headers.ts   one source of truth for CSP etc. (preview server + dist/_headers): app and landing page sets
 e2e/                  Playwright tests (run against the production build)
 design/tokens.json    colours, fonts and fixed copy, mirrored from the design system

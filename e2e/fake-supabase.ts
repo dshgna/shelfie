@@ -9,6 +9,26 @@ export const FAKE_ANON_KEY = 'e2e-invented-anon-key'
 
 export const TEST_EMAIL = 'person@example.test'
 export const TEST_PASSWORD = 'Invented-Pass#2345'
+/** The barcode-lookup function's invented answers (any other barcode is not found). */
+export const FAKE_PRODUCTS: Record<string, unknown> = {
+  '4006381333931': {
+    status: 'found',
+    source: 'beauty',
+    name: 'Invented Gel Cleanser',
+    brand: 'Meadowbrook',
+    quantity: '150 ml',
+    categories: ['en:facial-cleansers'],
+  },
+  '036000291452': {
+    status: 'found',
+    source: 'product',
+    name: 'Invented Washing-Up Liquid',
+    brand: 'Brightwell',
+    quantity: '500 ml',
+    categories: ['en:dishwashing-liquids'],
+  },
+}
+
 /** The password the fake treats as wrong, for any address. */
 export const WRONG_PASSWORD = 'not-the-right-one'
 
@@ -147,6 +167,12 @@ export async function fakeSupabase(
         return json(route, 200, user(email))
       case 'POST /auth/v1/logout':
         return route.fulfill({ status: 204, headers: CORS })
+      case 'POST /functions/v1/barcode-lookup': {
+        // The barcode-lookup edge function, faked: invented products for two barcodes.
+        const code = typeof body?.code === 'string' ? body.code : ''
+        const product = FAKE_PRODUCTS[code]
+        return json(route, 200, product ?? { status: 'not_found' })
+      }
       default:
         return route.abort()
     }

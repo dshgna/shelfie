@@ -22,11 +22,18 @@ export interface UserPrefs {
   theme: Theme
   /** Pressed "Got it" on the scan screen's first-time tip, so it no longer shows. */
   scanTipDismissed: boolean
+  /**
+   * "Look up barcodes online" (CLAUDE.md rule 7, opt-in): 'ask' until the person answers the
+   * question the first time they scan, then 'on' or 'off'. Only 'on' allows a lookup.
+   */
+  barcodeLookup: BarcodeLookupChoice
 }
+
+export type BarcodeLookupChoice = 'ask' | 'on' | 'off'
 
 /** Preferences for a new user: follow the device's theme. A new object each time. */
 export function defaultUserPrefs(): UserPrefs {
-  return { theme: 'system', scanTipDismissed: false }
+  return { theme: 'system', scanTipDismissed: false, barcodeLookup: 'ask' }
 }
 
 function isTheme(value: unknown): value is Theme {
@@ -45,6 +52,9 @@ export function mergeUserPrefs(saved: unknown): UserPrefs {
   const fields = saved as Record<string, unknown>
   if (isTheme(fields.theme)) prefs.theme = fields.theme
   if (typeof fields.scanTipDismissed === 'boolean') prefs.scanTipDismissed = fields.scanTipDismissed
+  if (fields.barcodeLookup === 'on' || fields.barcodeLookup === 'off') {
+    prefs.barcodeLookup = fields.barcodeLookup
+  }
   return prefs
 }
 

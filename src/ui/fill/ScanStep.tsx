@@ -1,35 +1,54 @@
-// Scan receipts or barcodes (design canvas "A · 2a Scan receipts or barcodes", 28 Nov 2026): one
-// full-screen camera screen, in the phone app (import-methods.ts switches Scan on there).
-// - The camera fills the screen (getUserMedia, the back camera), with a rounded white frame and
-//   the area outside it darkened. The screen stays dark in both themes.
-// - Over it: the back button, "Scan" and the Receipt | Barcode switch; the six methods in one row
-//   (Scan selected); a first-time tip until "Got it" (saved in the user's prefs); and a bottom bar
-//   with the last scan and how many, the shutter, and Done.
-// - Privacy: each picture is a Blob in memory only, handed to FillDialog, which reads them on Done
-//   and then drops them. Nothing is written to disk or IndexedDB, nothing is uploaded here, and
-//   the camera stops whenever this screen closes.
-// - No camera, or permission refused: a calm white card instead, with a way back. Never technical
-//   error text.
+// Scan barcodes (design 2a, owner's spec 28 Nov 2026): one full-screen camera screen in the phone
+// app. Barcodes are read on the phone (@capacitor-mlkit/barcode-scanning, src/lib/scanner); no
+// camera image is ever saved or sent.
+// 1. The first time, before the camera: "Look up product names online?" (CLAUDE.md rule 7: a
+//    lookup sends the barcode number, so it is opt-in, default off). The answer is saved in the
+//    user's prefs and can be changed in Account settings.
+// 2. The camera permission, asked once when Scan opens. Refused: a calm screen with Open Settings
+//    and Add items another way. Never a loop of prompts.
+// 3. The camera behind the page (the scanner's transparent web view), and over it: back, "Scan",
+//    the Receipt | Barcode switch (Receipt is Planned), the method row in its dark version, a
+//    first-time tip ("?" brings it back), and a bottom bar with the last scan, how many, the
+//    shutter (disabled: barcodes are read automatically; it is for receipts) and Done.
+// The same barcode is ignored for 2 seconds after it is read; scanned again later it adds 1 to
+// its row. Lookups (when on) run one at a time and never hold up scanning. The scanner is stopped
+// on back, Done, unmount and any error.
 
+import { Capacitor } from '@capacitor/core'
+import { Haptics, ImpactStyle } from '@capacitor/haptics'
 import { useEffect, useRef, useState } from 'react'
 import { Button, Heading, Label, Radio, RadioGroup } from 'react-aria-components'
+import type { BarcodeLookupChoice } from '../../domain/user'
+import type { LookupResult } from '../../lib/barcode/lookup'
+import { placeholderName, type ScannedCode } from '../../lib/barcode/rows'
+import { normaliseBarcode } from '../../lib/barcode/validate'
+import type { BarcodeScannerService } from '../../lib/scanner'
 import type { SettingsRepository } from '../../storage/settings-repository'
+import { containerIcon } from '../containerIcons'
 import { FOCUS } from '../fields'
+import { PlanLabel } from '../PlanLabel'
 import { MethodIcon } from './ChooseMethod'
 import type { ImportMethod, WiredMethodId } from './import-methods'
-import type { ScanKind } from './read-scans'
 
 export const SCAN_TIP =
   'Lay receipts flat in good light, or point at product barcodes. Scan as many as you like, one after another.'
+/** Replaces the design's line (scans aren't sent to be read: barcodes are read on the phone). */
 export const SCAN_TIP_PRIVACY =
-  'Your scans are sent to Shelfie to be read. Only the items are kept.'
-export const CAMERA_BLOCKED =
-  "Shelfie can't use the camera. You can allow it in Settings, or fill your shelves another way."
+  'Barcodes are read on your phone. If you turn on online lookup, only the barcode number is sent, through Shelfie, to Open Food Facts to find the product name.'
+export const LOOKUP_QUESTION = 'Look up product names online?'
+export const LOOKUP_EXPLAINED =
+  'Barcodes are read on your phone. If you say yes, only the barcode number is sent, through Shelfie, to Open Food Facts (a free, open database) to find the product name. Nothing else about you or your shelves is sent.'
+export const CAMERA_NEEDED = 'Shelfie needs the camera to scan barcodes.'
+export const LOOKUP_FAILED = "Couldn't look this one up. You can name it in Review."
+/** How long the same barcode is ignored after it is read. */
+export const REPEAT_IGNORE_MS = 2000
 
 // Dark in both themes: ink (light mode) or bg (dark mode) behind, and the light one in front.
-const SCREEN = 'bg-ink text-surface dark:bg-bg dark:text-ink'
+const SCREEN = 'text-surface dark:text-ink'
+const DARK_BACK = 'bg-ink dark:bg-bg'
 const TILE = 'bg-surface/14 dark:bg-ink/14'
 const LINE = 'border-surface dark:border-ink'
+const PILL = `inline-flex min-h-[44px] items-center justify-center rounded-xl px-4 text-base font-semibold ${FOCUS}`
 
 function BackIcon() {
   return (
@@ -45,141 +64,169 @@ function BackIcon() {
   )
 }
 
-type Camera = { state: 'starting' } | { state: 'on' } | { state: 'blocked' }
+type Phase = 'starting' | 'ask' | 'denied' | 'scanning'
 
 export interface ScanStepProps {
-  /** The methods, phone layout (methodsFor(false, …)): shown in one row, Scan selected. */
+  /** The methods, phone layout: shown in one row, Scan selected. */
   methods: readonly ImportMethod[]
-  scans: readonly Blob[]
-  kind: ScanKind
-  onKindChange: (kind: ScanKind) => void
-  onCapture: (picture: Blob) => void
-  onDone: () => void
+  scanner: BarcodeScannerService
+  /** Looks one barcode up (queued, one at a time); used only when the person said yes. */
+  lookup: (code: string) => Promise<LookupResult>
+  settings?: SettingsRepository | undefined
+  /** The camera is behind the page (the phone app): the screen is transparent while scanning. */
+  cameraBehind?: boolean
+  onDone: (scans: ScannedCode[]) => void
   /** Back to Choose a method. */
   onBack: () => void
-  /** Another method from the row (a switched-on one). */
+  /** Another switched-on method from the row. */
   onChoose: (id: WiredMethodId) => void
-  /** Where "Got it" is saved. Without one (tests), it is remembered for this screen only. */
-  settings?: SettingsRepository | undefined
-  /** The camera, for tests. */
-  getCamera?: () => Promise<MediaStream>
-}
-
-const backCamera = () => {
-  if (!navigator.mediaDevices?.getUserMedia) return Promise.reject(new Error('No camera'))
-  return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+  /** Clock, for tests. */
+  now?: () => number
 }
 
 export function ScanStep({
   methods,
-  scans,
-  kind,
-  onKindChange,
-  onCapture,
+  scanner,
+  lookup,
+  settings,
+  cameraBehind = Capacitor.isNativePlatform(),
   onDone,
   onBack,
   onChoose,
-  settings,
-  getCamera = backCamera,
+  now = Date.now,
 }: ScanStepProps) {
-  const video = useRef<HTMLVideoElement>(null)
-  const [camera, setCamera] = useState<Camera>({ state: 'starting' })
-  // null until the saved choice is known, so the tip never flashes for someone who dismissed it.
-  const [tipShown, setTipShown] = useState<boolean | null>(settings ? null : true)
-  const [thumbnail, setThumbnail] = useState<string | null>(null)
+  const [phase, setPhase] = useState<Phase>('starting')
+  const [choice, setChoice] = useState<BarcodeLookupChoice>('off')
+  const [tipShown, setTipShown] = useState(false)
+  const [scans, setScans] = useState<ScannedCode[]>([])
+  const [lastCode, setLastCode] = useState<string | null>(null)
+  const [announcement, setAnnouncement] = useState('')
+  const lastRead = useRef(new Map<string, number>())
+  const seen = useRef(new Set<string>())
+  const choiceRef = useRef<BarcodeLookupChoice>('off')
+  const alive = useRef(true)
 
-  // Start the back camera; stop every track when the screen closes.
-  useEffect(() => {
-    let stream: MediaStream | null = null
-    let closed = false
-    getCamera().then(
-      (opened) => {
-        if (closed) {
-          for (const track of opened.getTracks()) track.stop()
-          return
-        }
-        stream = opened
-        if (video.current) {
-          video.current.srcObject = opened
-          void video.current.play().catch(() => {})
-        }
-        setCamera({ state: 'on' })
-      },
-      () => {
-        if (!closed) setCamera({ state: 'blocked' })
-      },
+  const stop = () => {
+    void scanner.stop().catch(() => {})
+  }
+
+  const onRead = (raw: string, format: string) => {
+    const code = normaliseBarcode(raw, format)
+    if (code === null) return
+    const time = now()
+    const previous = lastRead.current.get(code)
+    lastRead.current.set(code, time)
+    if (previous !== undefined && time - previous < REPEAT_IGNORE_MS) return
+    if (Capacitor.isNativePlatform()) {
+      void Haptics.impact({ style: ImpactStyle.Light }).catch(() => {})
+    }
+    const isNew = !seen.current.has(code)
+    seen.current.add(code)
+    setScans((current) =>
+      isNew
+        ? [...current, { code, count: 1 }]
+        : current.map((scan) => (scan.code === code ? { ...scan, count: scan.count + 1 } : scan)),
     )
-    return () => {
-      closed = true
-      for (const track of stream?.getTracks() ?? []) track.stop()
+    setLastCode(code)
+    // Look a new code up (when on), without holding up scanning.
+    if (isNew && choiceRef.current === 'on') {
+      void lookup(code).then((result) => {
+        if (!alive.current) return
+        setScans((current) =>
+          current.map((scan) => (scan.code === code ? { ...scan, result } : scan)),
+        )
+      })
     }
-  }, [getCamera])
+  }
 
-  useEffect(() => {
-    if (!settings) return
-    let active = true
-    settings.getUserPrefs().then(
-      (prefs) => {
-        if (active) setTipShown(!prefs.scanTipDismissed)
-      },
-      () => {
-        if (active) setTipShown(true)
-      },
-    )
-    return () => {
-      active = false
+  const openCamera = async (cancelled: () => boolean = () => false) => {
+    try {
+      let permission = await scanner.checkPermission()
+      if (permission === 'prompt') permission = await scanner.requestPermission()
+      if (cancelled()) return
+      if (permission !== 'granted') {
+        setPhase('denied')
+        return
+      }
+      setPhase('scanning')
+      await scanner.start((barcode) => onRead(barcode.value, barcode.format))
+      if (cancelled() || !alive.current) stop()
+    } catch {
+      stop()
+      if (!cancelled()) setPhase('denied')
     }
-  }, [settings])
+  }
 
-  // The last scan's thumbnail, from memory; the URL is released when it changes or the screen closes.
-  const last = scans.at(-1)
+  // Ask the question first (only once), then the camera.
   useEffect(() => {
-    if (!last) {
-      setThumbnail(null)
-      return
+    alive.current = true
+    let cancelled = false
+    void (async () => {
+      const prefs = settings ? await settings.getUserPrefs().catch(() => null) : null
+      if (cancelled) return
+      setTipShown(prefs ? !prefs.scanTipDismissed : true)
+      const saved = prefs?.barcodeLookup ?? 'ask'
+      setChoice(saved)
+      choiceRef.current = saved
+      if (saved === 'ask') setPhase('ask')
+      else await openCamera(() => cancelled)
+    })()
+    return () => {
+      cancelled = true
+      alive.current = false
+      stop()
     }
-    const url = URL.createObjectURL(last)
-    setThumbnail(url)
-    return () => URL.revokeObjectURL(url)
-  }, [last])
+    // Once, when the screen opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const answer = async (on: boolean) => {
+    const next: BarcodeLookupChoice = on ? 'on' : 'off'
+    setChoice(next)
+    choiceRef.current = next
+    await settings?.updateUserPrefs({ barcodeLookup: next }).catch(() => {})
+    await openCamera()
+  }
+
+  // "Scanned Gel Cleanser, 2 scanned", whenever the count or a name changes.
+  const total = scans.reduce((sum, scan) => sum + scan.count, 0)
+  const last = scans.find((scan) => scan.code === lastCode)
+  const lastName =
+    last?.result?.status === 'found' ? last.result.name : last ? placeholderName(last.code) : ''
+  useEffect(() => {
+    if (lastName) setAnnouncement(`Scanned ${lastName}, ${total} scanned`)
+  }, [lastName, total])
+
+  const lastLine = !last
+    ? ''
+    : choice === 'on' && last.result === undefined
+      ? 'Looking up...'
+      : last.result?.status === 'error'
+        ? LOOKUP_FAILED
+        : lastName
 
   const gotIt = () => {
     setTipShown(false)
     void settings?.updateUserPrefs({ scanTipDismissed: true }).catch(() => {})
   }
 
-  const takePicture = () => {
-    const source = video.current
-    if (!source || source.videoWidth === 0) return
-    const canvas = document.createElement('canvas')
-    canvas.width = source.videoWidth
-    canvas.height = source.videoHeight
-    canvas.getContext('2d')?.drawImage(source, 0, 0)
-    canvas.toBlob((picture) => {
-      if (picture) onCapture(picture)
-    }, 'image/jpeg')
+  const leave = (then: () => void) => {
+    stop()
+    then()
   }
+
+  // Transparent over the camera while scanning in the phone app; dark otherwise.
+  const transparent = cameraBehind && phase === 'scanning'
 
   return (
     <section
       aria-labelledby="scan-heading"
-      className={`absolute inset-0 z-10 flex flex-col overflow-hidden safe-top safe-x safe-bottom ${SCREEN}`}
+      className={`barcode-scanner-modal absolute inset-0 z-10 flex flex-col overflow-x-hidden overflow-y-auto safe-top safe-x safe-bottom ${SCREEN} ${transparent ? '' : DARK_BACK}`}
     >
-      {camera.state !== 'blocked' && (
-        // The camera picture: decorative for screen readers; the shutter says what it does.
-        <video
-          ref={video}
-          muted
-          playsInline
-          aria-hidden="true"
-          className="absolute inset-0 -z-10 size-full object-cover"
-        />
-      )}
-
-      <div className="relative z-10 flex flex-none items-center gap-2.5 px-4 pt-3">
+      <div className="relative z-10 flex flex-none flex-wrap items-center gap-2 px-4 pt-3">
         <Button
           aria-label="Back to Fill my shelves"
-          onPress={onBack}
+          onPress={() => leave(onBack)}
           className={`grid size-[44px] flex-none place-items-center rounded-xl ${TILE} ${FOCUS}`}
         >
           <BackIcon />
@@ -191,32 +238,28 @@ export function ScanStep({
         >
           Scan
         </Heading>
-        <RadioGroup
-          value={kind}
-          onChange={(value) => onKindChange(value as ScanKind)}
-          orientation="horizontal"
-          className="ml-auto"
-        >
+        <RadioGroup value="barcode" orientation="horizontal" className="ml-auto min-w-0">
           <Label className="sr-only">What are you scanning?</Label>
           <div className={`flex gap-0.5 rounded-[13px] p-[3px] ${TILE}`}>
-            {(
-              [
-                ['receipt', 'Receipt'],
-                ['barcode', 'Barcode'],
-              ] as const
-            ).map(([value, label]) => (
-              <Radio
-                key={value}
-                value={value}
-                className={({ isSelected, isFocusVisible }) =>
-                  `flex min-h-[44px] cursor-default items-center rounded-[10px] px-3.5 text-[15px] font-semibold ${
-                    isSelected ? 'bg-surface text-ink dark:bg-ink dark:text-bg' : ''
-                  } ${isFocusVisible ? 'outline-2 outline-offset-2 outline-accent' : ''}`
-                }
-              >
-                {label}
-              </Radio>
-            ))}
+            <Radio
+              value="receipt"
+              isDisabled
+              aria-label="Receipt, Planned"
+              className="flex min-h-[44px] cursor-default items-center gap-1 rounded-[10px] px-2 text-sm font-semibold opacity-70"
+            >
+              Receipt
+              <PlanLabel now={false} />
+            </Radio>
+            <Radio
+              value="barcode"
+              className={({ isFocusVisible }) =>
+                `flex min-h-[44px] cursor-default items-center rounded-[10px] bg-surface px-3 text-sm font-semibold text-ink dark:bg-ink dark:text-bg ${
+                  isFocusVisible ? 'outline-2 outline-offset-2 outline-accent' : ''
+                }`
+              }
+            >
+              Barcode
+            </Radio>
           </div>
         </RadioGroup>
       </div>
@@ -224,7 +267,7 @@ export function ScanStep({
       {/* The six methods in one row, Scan selected (the design's dark version). */}
       <ul
         aria-label="Ways to fill your shelves"
-        className="relative z-10 m-0 grid flex-none list-none grid-cols-6 gap-1.5 px-4 pt-2.5"
+        className="relative z-10 m-0 grid flex-none list-none grid-cols-6 gap-1 px-4 pt-2.5"
       >
         {methods.map((method) => {
           const selected = method.id === 'scan'
@@ -237,35 +280,70 @@ export function ScanStep({
                 aria-current={selected ? 'true' : undefined}
                 aria-label={planned ? `${method.name}, Planned` : method.name}
                 onClick={() => {
-                  if (!planned && !selected && method.status === 'now') onChoose(method.id)
+                  if (!planned && !selected && method.status === 'now') {
+                    leave(() => onChoose(method.id))
+                  }
                 }}
-                className={`flex min-h-[52px] w-full flex-col items-center justify-center gap-1 rounded-xl border-2 px-0.5 text-[11px] leading-none font-semibold ${TILE} ${
+                className={`flex h-16 w-full flex-col items-center justify-center gap-1 rounded-xl border-2 px-0.5 ${TILE} ${
                   selected ? LINE : 'border-transparent'
                 } ${planned ? 'cursor-default opacity-55' : ''} ${FOCUS}`}
               >
                 <MethodIcon name={method.icon} size={18} />
-                <span className="max-w-full truncate">{method.short}</span>
+                <span className="max-w-full truncate text-[11px] leading-none font-semibold">
+                  {method.short}
+                </span>
               </button>
             </li>
           )
         })}
       </ul>
 
-      {camera.state === 'blocked' ? (
-        <div className="flex flex-1 items-center justify-center px-6">
-          <div className="flex max-w-[22rem] flex-col items-start gap-4 rounded-2xl bg-surface p-5 text-ink">
-            <p className="m-0 text-base leading-snug">{CAMERA_BLOCKED}</p>
+      {phase === 'ask' && (
+        <div className="relative z-10 flex flex-1 items-center justify-center px-5 py-4">
+          <div className="flex max-w-[24rem] flex-col gap-3 rounded-2xl bg-surface p-5 text-ink">
+            <h3 className="m-0 font-display text-xl font-semibold">{LOOKUP_QUESTION}</h3>
+            <p className="m-0 text-[15px] leading-snug">{LOOKUP_EXPLAINED}</p>
+            <div className="flex flex-col gap-2">
+              <Button
+                onPress={() => void answer(true)}
+                className={`${PILL} bg-accent text-surface`}
+              >
+                Yes, look up barcodes
+              </Button>
+              <Button
+                onPress={() => void answer(false)}
+                className={`${PILL} border border-edge bg-surface text-ink`}
+              >
+                No, I&apos;ll type names
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {phase === 'denied' && (
+        <div className="relative z-10 flex flex-1 items-center justify-center px-5 py-4">
+          <div className="flex max-w-[22rem] flex-col items-stretch gap-3 rounded-2xl bg-surface p-5 text-ink">
+            <p className="m-0 text-base leading-snug">{CAMERA_NEEDED}</p>
             <Button
-              onPress={onBack}
-              className={`inline-flex min-h-[44px] items-center rounded-xl border border-accent bg-surface px-4 font-semibold text-accent data-hovered:bg-surface-2 ${FOCUS}`}
+              onPress={() => void scanner.openSettings().catch(() => {})}
+              className={`${PILL} bg-accent text-surface`}
             >
-              Back to the other ways
+              Open Settings
+            </Button>
+            <Button
+              onPress={() => leave(onBack)}
+              className={`${PILL} border border-accent bg-surface text-accent`}
+            >
+              Add items another way
             </Button>
           </div>
         </div>
-      ) : (
+      )}
+
+      {(phase === 'scanning' || phase === 'starting') && (
         <>
-          {tipShown && (
+          {tipShown ? (
             <div className="relative z-10 mx-4 mt-2.5 flex flex-none items-start gap-3 rounded-2xl bg-surface p-3.5 text-ink shadow-lg shadow-ink/20">
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <p className="m-0 text-[15px] leading-snug">{SCAN_TIP}</p>
@@ -278,10 +356,19 @@ export function ScanStep({
                 Got it
               </Button>
             </div>
+          ) : (
+            <div className="relative z-10 flex flex-none justify-end px-4 pt-2">
+              <Button
+                aria-label="Show the scanning tip"
+                onPress={() => setTipShown(true)}
+                className={`grid size-[44px] place-items-center rounded-full text-lg font-bold ${TILE} ${FOCUS}`}
+              >
+                ?
+              </Button>
+            </div>
           )}
-          {/* The frame: the camera shows through it; outside it is darkened (under the bars,
-              which sit above it with z-10). */}
-          <div className="relative flex min-h-0 flex-1 px-5 py-4">
+          {/* The frame: the camera shows through it; outside it is darkened. */}
+          <div className="relative flex min-h-[8rem] flex-1 px-5 py-4">
             <div
               aria-hidden="true"
               className={`flex-1 rounded-3xl border-2 ${LINE} shadow-[0_0_0_100vmax] shadow-ink/55 dark:shadow-bg/55`}
@@ -290,31 +377,39 @@ export function ScanStep({
         </>
       )}
 
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+
       <div className="relative z-10 flex flex-none items-center justify-between gap-3 bg-linear-to-t from-ink to-transparent px-5 pt-4 pb-5 dark:from-bg">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          {thumbnail && (
-            <img
-              src={thumbnail}
-              alt=""
-              className="h-14 w-12 flex-none rounded-lg border-2 border-surface object-cover dark:border-ink"
-            />
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          {last && (
+            <>
+              <img
+                src={containerIcon('bottle', false)}
+                alt=""
+                width={28}
+                height={34}
+                className="h-[34px] w-7 flex-none rounded-md bg-surface p-0.5"
+              />
+              <span className="flex min-w-0 flex-col leading-tight">
+                <span className="truncate text-[13px] font-semibold">{lastLine}</span>
+                <span className="text-[13px]">{total} scanned</span>
+              </span>
+            </>
           )}
-          <p aria-live="polite" className="m-0 text-[15px] font-semibold">
-            {scans.length > 0 ? `${scans.length} scanned` : ''}
-          </p>
         </div>
         <Button
-          aria-label="Take picture"
-          isDisabled={camera.state !== 'on'}
-          onPress={takePicture}
-          className={`grid size-[72px] flex-none place-items-center rounded-full border-4 border-surface data-disabled:opacity-50 dark:border-ink ${FOCUS}`}
+          aria-label="Take picture (for receipts, planned)"
+          isDisabled
+          className="grid size-[72px] flex-none place-items-center rounded-full border-4 border-surface opacity-50 dark:border-ink"
         >
           <span aria-hidden="true" className="size-14 rounded-full bg-surface dark:bg-ink" />
         </Button>
         <div className="flex flex-1 justify-end">
           <Button
             isDisabled={scans.length === 0}
-            onPress={onDone}
+            onPress={() => leave(() => onDone(scans))}
             className={`inline-flex min-h-[48px] items-center rounded-xl bg-accent px-5 text-base font-semibold text-surface data-disabled:opacity-50 ${FOCUS}`}
           >
             Done

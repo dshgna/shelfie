@@ -3,7 +3,9 @@ import { appBasePath, currentBuild, isResetPasswordPath } from './app-paths'
 import { useAuth } from './auth/useAuth'
 import { startOfToday } from './domain/dates'
 import { createDexieItemRepository } from './storage/dexie-repository'
+import { createDexieBarcodeCache } from './storage/dexie-barcode-cache'
 import { createDexieSettingsRepository } from './storage/dexie-settings-repository'
+import type { BarcodeCacheStore } from './storage/barcode-cache'
 import { openUserProfile } from './storage/firstRun'
 import type { ItemRepository } from './storage/repository'
 import type { SettingsRepository } from './storage/settings-repository'
@@ -89,6 +91,7 @@ function SignedInApp({ userId }: { userId: string }) {
   const [shelves, setShelves] = useState<{
     repository: ItemRepository
     settings: SettingsRepository
+    barcodeCache: BarcodeCacheStore
     householdId: string
   } | null>(null)
   const [screen, setScreen] = useState<'shelves' | 'account' | 'privacy'>('shelves')
@@ -107,7 +110,8 @@ function SignedInApp({ userId }: { userId: string }) {
         const repository = createDexieItemRepository(db, { now: () => new Date().toISOString() })
         await seedExamplesForE2e(repository, household.id, startOfToday(new Date()))
         const settings = createDexieSettingsRepository(db, { userId, householdId: household.id })
-        if (!closed) setShelves({ repository, settings, householdId: household.id })
+        const barcodeCache = createDexieBarcodeCache(db)
+        if (!closed) setShelves({ repository, settings, barcodeCache, householdId: household.id })
       })
       .catch((error: unknown) => {
         if (!closed) setFailure(error)
@@ -133,12 +137,14 @@ function SignedInApp({ userId }: { userId: string }) {
         <AppShell
           repository={shelves.repository}
           settings={shelves.settings}
+          barcodeCache={shelves.barcodeCache}
           householdId={shelves.householdId}
           onOpenAccount={() => setScreen('account')}
         />
       </div>
       {screen === 'account' && (
         <AccountSettings
+          settings={shelves.settings}
           onClose={() => {
             setScreen('shelves')
             // Back to the menu button that opened Account settings, once it is shown again.

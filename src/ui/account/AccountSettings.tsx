@@ -6,6 +6,8 @@
 
 import { useRef, useState } from 'react'
 import { Button, Input, Label, TextField } from 'react-aria-components'
+import type { SettingsRepository } from '../../storage/settings-repository'
+import { BarcodeLookupSetting } from './BarcodeLookupSetting'
 import { useAuth } from '../../auth/useAuth'
 import { LogoJar } from '../Header'
 import { Leaves } from '../Leaves'
@@ -27,7 +29,13 @@ import {
 } from './parts'
 import { SignInSection } from './SignInSection'
 
-function PrivacySection({ onOpenPrivacy }: { onOpenPrivacy: () => void }) {
+function PrivacySection({
+  onOpenPrivacy,
+  settings,
+}: {
+  onOpenPrivacy: () => void
+  settings?: SettingsRepository | undefined
+}) {
   return (
     <Section title="Privacy" icon={<ShieldIcon />}>
       <div className="border-t border-ink/15">
@@ -39,6 +47,7 @@ function PrivacySection({ onOpenPrivacy }: { onOpenPrivacy: () => void }) {
           <ChevronIcon />
         </Button>
       </div>
+      {settings && <BarcodeLookupSetting settings={settings} />}
     </Section>
   )
 }
@@ -191,6 +200,8 @@ export interface AccountSettingsProps {
   userAgent?: string
   writeClipboard?: (text: string) => Promise<void>
   generate?: () => string
+  /** The user's preferences (Look up barcodes online). */
+  settings?: SettingsRepository | undefined
 }
 
 function CloseIcon() {
@@ -229,6 +240,7 @@ export function AccountSettings({
   userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent,
   writeClipboard,
   generate,
+  settings,
 }: AccountSettingsProps) {
   const { user, signOut } = useAuth()
   const wide = useWide()
@@ -245,7 +257,7 @@ export function AccountSettings({
       generate={generate}
     />
   )
-  const privacy = <PrivacySection onOpenPrivacy={onOpenPrivacy} />
+  const privacy = <PrivacySection onOpenPrivacy={onOpenPrivacy} settings={settings} />
   const devices = <DevicesSection userAgent={userAgent} wide={wide} />
   const data = <DataSection title={wide ? 'Your Data' : 'Your data'} wide={wide} />
 

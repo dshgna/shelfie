@@ -428,3 +428,7 @@ enabled = true
 # Landing page waitlist: a plain HTML form posts here without a login, so no JWT.
 [functions.signup]
 verify_jwt = false
+
+# Barcode lookup for the phone app: only signed-in Shelfie users may call it.
+[functions.barcode-lookup]
+verify_jwt = true

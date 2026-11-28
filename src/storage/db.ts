@@ -23,6 +23,7 @@ import type { Household } from '../domain/household'
 import type { Item } from '../domain/item'
 import type { ItemPurchaseRecord } from '../domain/item-purchase-record'
 import type { User } from '../domain/user'
+import type { BarcodeCacheRow } from './barcode-cache'
 
 /**
  * The tables and indexes of database version 1. Exported so a test can rebuild version 1 exactly
@@ -35,7 +36,16 @@ export const STORES_V1 = {
   items: 'id, householdId, [category+group], updatedAt',
   // itemId finds every purchase of one item; addedAt lists them in the order they were added.
   itemPurchaseRecords: 'id, itemId, addedAt',
+  // Barcode lookups (Open Food Facts, through the barcode-lookup function), so each product is
+  // looked up once per device. Not user data: never exported or synced (EXPORTED_TABLES).
+  barcodeCache: 'code, expiresAt',
 } as const
+
+/** The tables an export of the person's data includes (and, later, sync). Never barcodeCache. */
+export const EXPORTED_TABLES = ['users', 'households', 'items', 'itemPurchaseRecords'] as const
+
+/** Device-only tables: cleared with the account's other local data, never exported or synced. */
+export const LOCAL_ONLY_TABLES = ['barcodeCache'] as const
 
 export class ShelfieDB extends Dexie {
   declare users: Table<User, string>
@@ -43,6 +53,8 @@ export class ShelfieDB extends Dexie {
   declare items: Table<Item, string>
   /** One row each time an item is bought. */
   declare itemPurchaseRecords: Table<ItemPurchaseRecord, string>
+  /** Barcode lookups cached on this device (barcode-cache.ts). */
+  declare barcodeCache: Table<BarcodeCacheRow, string>
 
   constructor(name = 'shelfie') {
     super(name)

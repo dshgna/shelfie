@@ -18,7 +18,7 @@ const syncing = {
   householdId: 'household-1',
   createdAt: '2026-11-15T09:30:00.000Z',
   schemaVersion: CURRENT_SCHEMA_VERSION,
-  userPrefs: { theme: 'dark', scanTipDismissed: false },
+  userPrefs: { theme: 'dark', scanTipDismissed: false, barcodeLookup: 'ask' },
   syncOn: true,
   keySalt: 'ZXhhbXBsZS1zYWx0',
   kdfParams: { algorithm: 'PBKDF2-SHA256', iterations: 600_000, keyLengthBits: 256 },
@@ -87,7 +87,11 @@ describe('UserPrefs', () => {
   })
 
   it('defaults to the system theme', () => {
-    expect(defaultUserPrefs()).toEqual({ theme: 'system', scanTipDismissed: false })
+    expect(defaultUserPrefs()).toEqual({
+      theme: 'system',
+      scanTipDismissed: false,
+      barcodeLookup: 'ask',
+    })
   })
 
   it('gives a new object each time, so changing one never changes another', () => {
@@ -107,7 +111,7 @@ describe('newUser', () => {
       householdId: 'household-9',
       createdAt: '2026-11-15T09:30:00.000Z',
       schemaVersion: CURRENT_SCHEMA_VERSION,
-      userPrefs: { theme: 'system', scanTipDismissed: false },
+      userPrefs: { theme: 'system', scanTipDismissed: false, barcodeLookup: 'ask' },
       syncOn: false,
     })
   })
@@ -138,17 +142,26 @@ describe('mergeUserPrefs', () => {
     { case: 'a theme of the wrong type', saved: { theme: 1 } },
     { case: "a theme that doesn't exist", saved: { theme: 'sepia' } },
   ])('gives the defaults for $case', ({ saved }) => {
-    expect(mergeUserPrefs(saved)).toEqual({ theme: 'system', scanTipDismissed: false })
+    expect(mergeUserPrefs(saved)).toEqual({
+      theme: 'system',
+      scanTipDismissed: false,
+      barcodeLookup: 'ask',
+    })
   })
 
   it.each(['system', 'light', 'dark'] as const)('keeps the valid theme %s', (theme) => {
-    expect(mergeUserPrefs({ theme })).toEqual({ theme, scanTipDismissed: false })
+    expect(mergeUserPrefs({ theme })).toEqual({
+      theme,
+      scanTipDismissed: false,
+      barcodeLookup: 'ask',
+    })
   })
 
   it('drops unknown keys', () => {
     expect(mergeUserPrefs({ theme: 'dark', fontSize: 'large' })).toEqual({
       theme: 'dark',
       scanTipDismissed: false,
+      barcodeLookup: 'ask',
     })
   })
 
@@ -165,8 +178,19 @@ describe('mergeUserPrefs', () => {
 describe('the scan tip choice', () => {
   it('keeps a saved true or false, and is false for anything else', () => {
     expect(mergeUserPrefs({ scanTipDismissed: true }).scanTipDismissed).toBe(true)
-    expect(mergeUserPrefs({ scanTipDismissed: false }).scanTipDismissed).toBe(false)
+    expect(mergeUserPrefs({ scanTipDismissed: false, barcodeLookup: 'ask' }).scanTipDismissed).toBe(
+      false,
+    )
     expect(mergeUserPrefs({ scanTipDismissed: 'yes' }).scanTipDismissed).toBe(false)
     expect(mergeUserPrefs({}).scanTipDismissed).toBe(false)
+  })
+})
+
+describe('the barcode lookup choice', () => {
+  it('is ask until set, keeps on or off, and anything else is ask', () => {
+    expect(mergeUserPrefs({}).barcodeLookup).toBe('ask')
+    expect(mergeUserPrefs({ barcodeLookup: 'on' }).barcodeLookup).toBe('on')
+    expect(mergeUserPrefs({ barcodeLookup: 'off' }).barcodeLookup).toBe('off')
+    expect(mergeUserPrefs({ barcodeLookup: true }).barcodeLookup).toBe('ask')
   })
 })

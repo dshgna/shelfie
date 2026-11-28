@@ -56,14 +56,17 @@ describe('Choose a method', () => {
     expect(dialog.textContent).not.toMatch(/coming soon|claude/i)
   })
 
-  it('on the web: the same six, Scan last, pointing to the phone app', () => {
+  it('on the web: five method buttons, and Scan as a phone-only card (not a button), last', () => {
     setWide(true)
-    const { cards } = open()
-    expect(cards).toHaveLength(6)
-    const scan = cards[5]
-    expect(scan && nameOf(scan)).toBe('Scan receipts and barcodes, Planned')
-    const line = document.getElementById(scan?.getAttribute('aria-describedby') ?? '')
-    expect(line?.textContent).toContain('In the Shelfie phone app.')
+    const { cards, dialog } = open(new Set<WiredMethodId>(['scan']))
+    expect(cards).toHaveLength(5)
+    expect(cards.map((card) => nameOf(card))).not.toContain('Scan receipts and barcodes, Planned')
+    const scan = dialog.querySelector('[data-phone-only]')
+    expect(scan?.tagName).toBe('DIV')
+    expect(scan?.querySelector('button')).toBeNull()
+    expect(scan?.textContent).toContain('Scan receipts and barcodes')
+    expect(scan?.textContent).toContain('In the Shelfie phone app.')
+    expect(scan?.textContent).toContain('Planned')
   })
 
   it('pressing a Planned card does nothing', async () => {

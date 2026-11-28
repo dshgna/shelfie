@@ -178,3 +178,18 @@
     @slot;
   }
 }
+
+/* Native barcode scanning (@capacitor-mlkit/barcode-scanning, README "Hide all WebView elements
+   during a scan"): the camera is behind the web view, so while the scanner runs the page is
+   transparent and hidden, and only the scan screen (.barcode-scanner-modal) shows. The class is
+   added and removed by src/lib/scanner/mlkit.ts. */
+html:has(body.barcode-scanner-active) {
+  background: transparent;
+}
+body.barcode-scanner-active {
+  visibility: hidden;
+  background: transparent;
+}
+body.barcode-scanner-active .barcode-scanner-modal {
+  visibility: visible;
+}

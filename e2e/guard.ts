@@ -6,6 +6,9 @@ import { expect, test as base } from '@playwright/test'
 // `allowedOrigins` (default none) lists outside origins a test may reach: the landing page tests
 // pass `siteExtraOrigins` from security-headers.ts, which stays empty until the providers are chosen.
 
+/** Open Food Facts and its sister databases, which no test may ever reach. */
+export const OPEN_FOOD_FACTS = /(^|\.)open(food|beauty|petfood|products)facts\.org$/
+
 export const test = base.extend<{ allowedOrigins: string[]; guard: undefined }>({
   allowedOrigins: [[], { option: true }],
   guard: [
@@ -18,7 +21,10 @@ export const test = base.extend<{ allowedOrigins: string[]; guard: undefined }>(
         const url = req.url()
         if (url.startsWith('data:') || url.startsWith('blob:')) return
         const from = new URL(url).origin
-        if (from !== origin && !allowedOrigins.includes(from)) foreign.push(url)
+        // Never allowed, whatever a test allows: the app must never contact Open Food Facts
+        // itself (barcode lookups go through Shelfie's own barcode-lookup function).
+        if (OPEN_FOOD_FACTS.test(new URL(url).hostname)) foreign.push(url)
+        else if (from !== origin && !allowedOrigins.includes(from)) foreign.push(url)
       })
       context.on('console', (msg) => {
         if (/content security policy/i.test(msg.text())) violations.push(msg.text())

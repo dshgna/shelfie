@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Shelfie uses the camera to scan receipts and barcodes.</string>
+	<string>Shelfie uses the camera to scan product barcodes. Pictures are not saved or sent anywhere.</string>
 	<key>CFBundleDisplayName</key>
         <string>homeshelfie</string>
 	<key>CFBundleExecutable</key>

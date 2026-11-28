@@ -1,6 +1,7 @@
 // "Fill my shelves": Choose a method, Scan or Orders, Review and Done, in one dialog. Ported from
 // the prototype's fill flow and the design canvas's Fill screens (28 Nov 2026). Reading uses the
-// mocks in read-orders.ts and read-scans.ts (no AI, no network). Scans and review rows live in
+// mock in read-orders.ts (no AI, no network) for orders; Scan reads barcodes on the phone and
+// looks names up only when the person opted in (src/lib/barcode). Scans and review rows live in
 // this component's state only, so closing the dialog discards them. Adding saves through
 // ItemRepository, each row as an item (new or topped up) with a purchase record. Review is in
 // ReviewStep.tsx, Done in DoneStep.tsx, the camera in ScanStep.tsx.
@@ -34,8 +35,12 @@ import { doneNote, type SavedAddition } from './done'
 import { DoneStep } from './DoneStep'
 import { currentMethodOverrides, methodsFor, type WiredMethodId } from './import-methods'
 import { readOrders } from './read-orders'
-import { readScans, type ScanKind } from './read-scans'
 import { additionsFor, rowsFromReply, type ReviewRow } from './review'
+import { createAppLookup } from '../../lib/barcode/client'
+import type { LookupResult } from '../../lib/barcode/lookup'
+import { rowFromScan, type ScannedCode } from '../../lib/barcode/rows'
+import { scannerForBuild, type BarcodeScannerService } from '../../lib/scanner'
+import { createMemoryBarcodeCache, type BarcodeCacheStore } from '../../storage/barcode-cache'
 import { ReviewStep } from './ReviewStep'
 import { ScanStep } from './ScanStep'
 
@@ -242,8 +247,12 @@ interface FillDialogProps {
   onAddEach: () => void
   /** Methods switched on (Scan in the phone app; import-methods.ts). */
   nowMethods?: ReadonlySet<WiredMethodId>
-  /** The camera, for tests (ScanStep). */
-  getCamera?: () => Promise<MediaStream>
+  /** The barcode scanner: the phone's camera in the app, none on the web (lib/scanner). */
+  scanner?: BarcodeScannerService | null
+  /** The device's barcode lookup cache (the account's database in the app). */
+  barcodeCache?: BarcodeCacheStore | undefined
+  /** Looks one barcode up; the app's queued lookup unless a test gives one. */
+  lookup?: (code: string) => Promise<LookupResult>
 }
 
 /** The import method's short name, for Review's Tell us (Scan, Paste and so on). */
@@ -261,10 +270,35 @@ export function FillDialog({
   today,
   onClose,
   onAddEach,
-  nowMethods = currentMethodOverrides(),
-  getCamera,
+  nowMethods: requestedMethods = currentMethodOverrides(),
+  scanner: givenScanner,
+  barcodeCache,
+  lookup: givenLookup,
 }: FillDialogProps) {
   const wide = useWide()
+  const [scanner] = useState(() => (givenScanner === undefined ? scannerForBuild() : givenScanner))
+  const [lookup] = useState(
+    () =>
+      givenLookup ??
+      createAppLookup({ settings, cache: barcodeCache ?? createMemoryBarcodeCache() }),
+  )
+  // Scan is on only where there is a scanner that says the device can scan.
+  const [scanSupported, setScanSupported] = useState(false)
+  useEffect(() => {
+    let active = true
+    void scanner
+      ?.isSupported()
+      .then((supported) => {
+        if (active) setScanSupported(supported)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [scanner])
+  const nowMethods = new Set(
+    [...requestedMethods].filter((id) => id !== 'scan' || (scanner !== null && scanSupported)),
+  )
   // Choose a method comes first, for everyone (first run and the Fill my shelves button).
   const [step, setStep] = useState<Step>('choose')
   // The error screen's "Last steps" (steps.ts).
@@ -274,8 +308,6 @@ export function FillDialog({
   }, [step])
   const [method, setMethod] = useState<WiredMethodId>('paste')
   // Scans: pictures in memory only, dropped after reading and when the dialog closes.
-  const [scans, setScans] = useState<Blob[]>([])
-  const [scanKind, setScanKind] = useState<ScanKind>('receipt')
   const [rows, setRows] = useState<ReviewRow[]>([])
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState<SavedAddition[]>([])
@@ -315,17 +347,13 @@ export function FillDialog({
     }
   }
 
-  const readScanned = async () => {
+  // Scanned barcodes become rows for Review, in the reader's raw shape (lib/barcode/rows.ts).
+  const reviewScans = (scanned: readonly ScannedCode[]) => {
     setError('')
-    try {
-      const reply = await readScans(scans, scanKind)
-      // The pictures are not kept once read.
-      setScans([])
-      toReview(rowsFromReply(reply, today), "I couldn't find any items in those scans.")
-    } catch (cause) {
-      console.error('Shelfie: could not read the scans', cause)
-      setError("Couldn't read those scans. Try again.")
-    }
+    toReview(
+      rowsFromReply({ rows: scanned.map((scan) => rowFromScan(scan, today)) }, today),
+      "I couldn't find any barcodes in those scans.",
+    )
   }
 
   const add = async () => {
@@ -543,21 +571,15 @@ export function FillDialog({
               </div>
             )}
           </div>
-          {step === 'scan' && (
+          {step === 'scan' && scanner && (
             <ScanStep
               methods={phoneMethods}
-              scans={scans}
-              kind={scanKind}
-              onKindChange={setScanKind}
-              onCapture={(picture) => setScans((current) => [...current, picture])}
-              onDone={() => void readScanned()}
-              onBack={() => {
-                setScans([])
-                setStep('choose')
-              }}
-              onChoose={choose}
+              scanner={scanner}
+              lookup={lookup}
               settings={settings}
-              {...(getCamera ? { getCamera } : {})}
+              onDone={reviewScans}
+              onBack={() => setStep('choose')}
+              onChoose={choose}
             />
           )}
         </Dialog>

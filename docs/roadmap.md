@@ -13,7 +13,7 @@ Web (steps 1-9 web app, step 10 web barcode scanning):
 7. Offline and installability polish
 8. Account controls (export, delete)
 9. Harden and beta
-10. Web barcode scanning
+10. Web barcode scanning (note, 28 Nov 2026: the design makes scanning phone-only; the web shows a phone-only Scan card. The step number is kept.)
 
 iOS and Android (steps 11-17):
 

@@ -24,10 +24,16 @@ afterEach(async () => {
 })
 
 describe('ShelfieDB', () => {
-  it('creates the four tables when opened', async () => {
+  it('creates the five tables when opened', async () => {
     await db.open()
     const storeNames = Array.from(db.backendDB().objectStoreNames).sort()
-    expect(storeNames).toEqual(['households', 'itemPurchaseRecords', 'items', 'users'])
+    expect(storeNames).toEqual([
+      'barcodeCache',
+      'households',
+      'itemPurchaseRecords',
+      'items',
+      'users',
+    ])
   })
 
   it('puts and gets a user', async () => {

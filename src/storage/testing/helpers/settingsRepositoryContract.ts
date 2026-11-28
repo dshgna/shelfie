@@ -76,18 +76,30 @@ export function describeSettingsRepositoryContract(
 
     describe('reads are tolerant', () => {
       it.each([
-        { case: 'missing', raw: undefined, expected: { theme: 'system', scanTipDismissed: false } },
-        { case: 'null', raw: null, expected: { theme: 'system', scanTipDismissed: false } },
-        { case: 'text', raw: 'dark', expected: { theme: 'system', scanTipDismissed: false } },
+        {
+          case: 'missing',
+          raw: undefined,
+          expected: { theme: 'system', scanTipDismissed: false, barcodeLookup: 'ask' },
+        },
+        {
+          case: 'null',
+          raw: null,
+          expected: { theme: 'system', scanTipDismissed: false, barcodeLookup: 'ask' },
+        },
+        {
+          case: 'text',
+          raw: 'dark',
+          expected: { theme: 'system', scanTipDismissed: false, barcodeLookup: 'ask' },
+        },
         {
           case: 'an unknown theme',
           raw: { theme: 'sepia' },
-          expected: { theme: 'system', scanTipDismissed: false },
+          expected: { theme: 'system', scanTipDismissed: false, barcodeLookup: 'ask' },
         },
         {
           case: 'an extra key',
           raw: { theme: 'dark', font: 'big' },
-          expected: { theme: 'dark', scanTipDismissed: false },
+          expected: { theme: 'dark', scanTipDismissed: false, barcodeLookup: 'ask' },
         },
       ])('user prefs stored as $case read as complete, valid prefs', async ({ raw, expected }) => {
         await subject.writeRawUserPrefs(raw)
@@ -110,11 +122,15 @@ export function describeSettingsRepositoryContract(
       it('change the user prefs, return them, and leave the rest of the row alone', async () => {
         const before = await subject.peekUser()
         const result = await repo.updateUserPrefs({ theme: 'dark' })
-        expect(result).toEqual({ theme: 'dark', scanTipDismissed: false })
-        expect(await repo.getUserPrefs()).toEqual({ theme: 'dark', scanTipDismissed: false })
+        expect(result).toEqual({ theme: 'dark', scanTipDismissed: false, barcodeLookup: 'ask' })
+        expect(await repo.getUserPrefs()).toEqual({
+          theme: 'dark',
+          scanTipDismissed: false,
+          barcodeLookup: 'ask',
+        })
         expect(await subject.peekUser()).toEqual({
           ...before,
-          userPrefs: { theme: 'dark', scanTipDismissed: false },
+          userPrefs: { theme: 'dark', scanTipDismissed: false, barcodeLookup: 'ask' },
         })
       })
 
@@ -139,6 +155,7 @@ export function describeSettingsRepositoryContract(
         expect(await repo.updateUserPrefs({ theme: 'system' })).toEqual({
           theme: 'system',
           scanTipDismissed: false,
+          barcodeLookup: 'ask',
         })
         expect(await repo.updateHouseholdPrefs({ reorderDefaultShare: 0.9 })).toEqual({
           reorderDefaultShare: 0.9,
@@ -199,7 +216,11 @@ export function describeSettingsRepositoryContract(
       await repo.updateUserPrefs({ theme: 'dark' })
       expect(await repo.getHouseholdPrefs()).toEqual(defaultHouseholdPrefs())
       await repo.updateHouseholdPrefs({ reorderDefaultShare: 0.5 })
-      expect(await repo.getUserPrefs()).toEqual({ theme: 'dark', scanTipDismissed: false })
+      expect(await repo.getUserPrefs()).toEqual({
+        theme: 'dark',
+        scanTipDismissed: false,
+        barcodeLookup: 'ask',
+      })
     })
 
     it('hands out copies: changing a returned prefs object never changes what is stored', async () => {
@@ -210,7 +231,11 @@ export function describeSettingsRepositoryContract(
       const household = await repo.getHouseholdPrefs()
       household.reorderDefaultShare = 0.2
 
-      expect(await repo.getUserPrefs()).toEqual({ theme: 'system', scanTipDismissed: false })
+      expect(await repo.getUserPrefs()).toEqual({
+        theme: 'system',
+        scanTipDismissed: false,
+        barcodeLookup: 'ask',
+      })
       expect(await repo.getHouseholdPrefs()).toEqual({ reorderDefaultShare: 0.75 })
     })
 
@@ -230,7 +255,11 @@ export function describeSettingsRepositoryContract(
           seen = repo.getUserPrefs()
         })
         await repo.updateUserPrefs({ theme: 'light' })
-        expect(await seen).toEqual({ theme: 'light', scanTipDismissed: false })
+        expect(await seen).toEqual({
+          theme: 'light',
+          scanTipDismissed: false,
+          barcodeLookup: 'ask',
+        })
       })
 
       it('is not called after unsubscribing', async () => {
@@ -252,9 +281,14 @@ export function describeSettingsRepositoryContract(
         await expect(repo.updateUserPrefs({ theme: 'dark' })).resolves.toEqual({
           theme: 'dark',
           scanTipDismissed: false,
+          barcodeLookup: 'ask',
         })
         expect(after).toHaveBeenCalledTimes(1)
-        expect(await repo.getUserPrefs()).toEqual({ theme: 'dark', scanTipDismissed: false })
+        expect(await repo.getUserPrefs()).toEqual({
+          theme: 'dark',
+          scanTipDismissed: false,
+          barcodeLookup: 'ask',
+        })
         expect(reported).toHaveBeenCalledTimes(1)
       })
     })
