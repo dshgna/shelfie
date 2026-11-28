@@ -21,3 +21,17 @@ export const TEXT_LINK = `inline-flex min-h-[44px] items-center text-[15px] font
 export const INLINE_LINK = `font-semibold text-accent underline-offset-2 hover:underline ${FOCUS}`
 
 export const FIELD_ERROR = 'text-sm font-semibold text-danger'
+
+/**
+ * The teal-outline pill (Generate password, Copy, and Forgot password? on the phone Sign in tab).
+ * The outer button (PILL_BUTTON) is the 44px tap area; the pill drawn inside it (PILL) looks 36px
+ * tall: white fill, teal outline, 14px semibold teal text, gap-1.5 px-3.5 inside.
+ */
+export const PILL_BUTTON =
+  'group inline-flex min-h-[44px] max-w-full items-center rounded-full outline-none data-disabled:opacity-50'
+export const PILL =
+  'inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-accent bg-surface px-3.5 py-1 text-left text-sm leading-tight font-semibold text-accent group-data-hovered:bg-surface-2 group-data-focus-visible:outline-2 group-data-focus-visible:outline-offset-2 group-data-focus-visible:outline-accent'
+
+/** A pill's 15px line icon (add its stroke width). */
+export const ICON =
+  'flex-none fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round]'

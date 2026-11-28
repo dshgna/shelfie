@@ -230,11 +230,16 @@ describe('Sign in', () => {
     await openSignIn()
     expect(screen.getByRole('heading', { level: 1, name: 'Sign in to Shelfie' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Sign in' }).getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByRole('button', { name: 'Forgot password?' })).toBeTruthy()
-    expect(
-      (screen.getByRole('checkbox', { name: keepSignedInLabel(false) }) as HTMLInputElement)
-        .checked,
-    ).toBe(true)
+    const forgot = screen.getByRole('button', { name: 'Forgot password?' })
+    const checkbox = screen.getByRole('checkbox', { name: keepSignedInLabel(false) })
+    expect((checkbox as HTMLInputElement).checked).toBe(true)
+    // Phone order (28 Nov 2026): Forgot password?, then Sign in, then the checkbox under it.
+    const signIn = screen.getByRole('button', { name: 'Sign in' })
+    const after = (a: Node, b: Node) =>
+      (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    expect(after(field('Password'), forgot)).toBe(true)
+    expect(after(forgot, signIn)).toBe(true)
+    expect(after(signIn, checkbox)).toBe(true)
     expect(screen.queryByRole('button', { name: 'Create an account' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
     expect(field('Password').getAttribute('autocomplete')).toBe('current-password')

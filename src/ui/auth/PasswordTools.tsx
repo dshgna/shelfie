@@ -1,6 +1,7 @@
-// "Generate password" and "Copy": two teal-outline pills under a new-password field. They look
-// 36px tall, but each button is 44px tall (the pill is drawn inside it), so the touch area meets
-// the 44px rule. Copy says "Copied" for 2 seconds, in a polite live region, and is off while the
+// "Generate password" and "Copy": two teal-outline pills under a new-password field, in the shared
+// pill style (PILL_BUTTON, PILL and ICON in styles.ts, also used by the phone Sign in tab's
+// "Forgot password?"). They look 36px tall, but each button is 44px tall (the pill is drawn inside
+// it), so the touch area meets the 44px rule. Copy says "Copied" for 2 seconds, in a polite live region, and is off while the
 // field is empty. (The phone design's "Clear" pill was removed by the owner, 28 Nov 2026.)
 //
 // `centered`: the phone entry page's Create account tab centres the pills under the field, and
@@ -9,13 +10,7 @@
 
 import { useEffect, useState } from 'react'
 import { Button } from 'react-aria-components'
-
-const PILL_BUTTON =
-  'group inline-flex min-h-[44px] max-w-full items-center rounded-full outline-none data-disabled:opacity-50'
-const PILL =
-  'inline-flex min-h-9 max-w-full items-center rounded-full border border-accent bg-surface py-1 text-left text-sm leading-tight font-semibold text-accent group-data-hovered:bg-surface-2 group-data-focus-visible:outline-2 group-data-focus-visible:outline-offset-2 group-data-focus-visible:outline-accent'
-
-const ICON = 'flex-none fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round]'
+import { ICON, PILL, PILL_BUTTON } from './styles'
 
 export const COPIED_FOR_MS = 2000
 
@@ -36,7 +31,7 @@ export function PasswordTools({
   writeClipboard = browserClipboard,
   centered = false,
 }: PasswordToolsProps) {
-  const pill = `${PILL} gap-1.5 px-3.5`
+  const pill = PILL
   const [note, setNote] = useState('')
 
   useEffect(() => {

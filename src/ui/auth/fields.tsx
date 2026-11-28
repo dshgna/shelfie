@@ -51,16 +51,19 @@ export function KeepSignedIn({
   isSelected,
   onChange,
   label,
+  className = '',
 }: {
   isSelected: boolean
   onChange: (value: boolean) => void
   label: string
+  /** Appended to the class list (the phone Sign in tab centres it). */
+  className?: string
 }) {
   return (
     <Checkbox
       isSelected={isSelected}
       onChange={onChange}
-      className={`group flex min-h-12 cursor-pointer items-center gap-3 rounded-xl ${FOCUS_LABEL}`}
+      className={`group flex min-h-12 cursor-pointer items-center gap-3 rounded-xl ${FOCUS_LABEL} ${className}`}
     >
       <span className="grid size-5 flex-none place-items-center rounded border-2 border-accent bg-surface group-data-selected:bg-accent">
         <svg
@@ -73,7 +76,7 @@ export function KeepSignedIn({
           <path d="M3.5 8.5l3 3 6-7" />
         </svg>
       </span>
-      <span className="text-[15px] leading-tight font-semibold">{label}</span>
+      <span className="text-base leading-tight font-semibold">{label}</span>
     </Checkbox>
   )
 }
