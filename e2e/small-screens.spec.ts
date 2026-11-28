@@ -91,7 +91,8 @@ const SCREENS: Screen[] = [
       await openSignedIn(page)
       await page.getByRole('button', { name: 'Fill my shelves' }).click()
     },
-    primary: (page) => page.getByRole('button', { name: 'Read my orders' }),
+    // Every method is Planned for now, so the way on is Close.
+    primary: (page) => page.getByRole('button', { name: 'Close Fill my shelves' }),
   },
   {
     name: 'Item editor',

@@ -1,4 +1,7 @@
-// Invented example items for the shell until "Fill my shelves" and the database are wired in.
+// Invented example items, for tests only: real accounts start with empty shelves (owner, 28 Nov
+// 2026). The e2e build (Vite mode 'e2e') puts them into a signed-in account whose shelves are
+// empty, through seedExamplesForE2e, called from one place (App.tsx), unless the address has
+// `?empty`. Production and native builds never seed (shouldSeedExamples, unit tested).
 // Nothing here comes from a real inventory (privacy rule 6). Links use the reserved .example
 // top-level domain (RFC 2606), which can never belong to a real shop.
 //
@@ -10,6 +13,7 @@
 import { plusDays, type IsoDate } from '../domain/dates'
 import { CURRENT_SCHEMA_VERSION, type Item } from '../domain/item'
 import { calcStock } from '../domain/stock'
+import type { ItemRepository } from '../storage/repository'
 
 export const SEED_HOUSEHOLD_ID = 'household-example'
 
@@ -29,6 +33,7 @@ function example(
   fields: ExampleFields,
   purchase: ExamplePurchase,
   today: IsoDate,
+  householdId: string,
 ): Omit<Item, 'updatedAt'> {
   const base = { unit: 'bottle', size: '', ...fields }
   const stock = calcStock(
@@ -45,7 +50,7 @@ function example(
   )
   const item: Omit<Item, 'updatedAt'> = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    householdId: SEED_HOUSEHOLD_ID,
+    householdId,
     reorder: { kind: 'count', atOrBelow: 1 },
     buyUpTo: purchase.bought,
     notes: '',
@@ -59,7 +64,10 @@ function example(
   return item
 }
 
-export function seedItems(today: IsoDate): Omit<Item, 'updatedAt'>[] {
+export function seedItems(
+  today: IsoDate,
+  householdId: string = SEED_HOUSEHOLD_ID,
+): Omit<Item, 'updatedAt'>[] {
   return [
     example(
       {
@@ -74,6 +82,7 @@ export function seedItems(today: IsoDate): Omit<Item, 'updatedAt'>[] {
       },
       { bought: 1, daysAgo: 20, lifeDays: 90 },
       today,
+      householdId,
     ),
     example(
       {
@@ -87,6 +96,7 @@ export function seedItems(today: IsoDate): Omit<Item, 'updatedAt'>[] {
       },
       { bought: 2, daysAgo: 50, lifeDays: 60 },
       today,
+      householdId,
     ),
     example(
       {
@@ -102,6 +112,7 @@ export function seedItems(today: IsoDate): Omit<Item, 'updatedAt'>[] {
       },
       { bought: 1, daysAgo: 40, lifeDays: 120 },
       today,
+      householdId,
     ),
     example(
       {
@@ -116,6 +127,7 @@ export function seedItems(today: IsoDate): Omit<Item, 'updatedAt'>[] {
       },
       { bought: 2, daysAgo: 70, lifeDays: 45 },
       today,
+      householdId,
     ),
     example(
       {
@@ -130,6 +142,7 @@ export function seedItems(today: IsoDate): Omit<Item, 'updatedAt'>[] {
       },
       { bought: 3, daysAgo: 10, lifeDays: 30 },
       today,
+      householdId,
     ),
     example(
       {
@@ -143,6 +156,7 @@ export function seedItems(today: IsoDate): Omit<Item, 'updatedAt'>[] {
       },
       { bought: 2, daysAgo: 25, lifeDays: 40 },
       today,
+      householdId,
     ),
     example(
       {
@@ -157,6 +171,7 @@ export function seedItems(today: IsoDate): Omit<Item, 'updatedAt'>[] {
       },
       { bought: 2, daysAgo: 70, lifeDays: 30 },
       today,
+      householdId,
     ),
     example(
       {
@@ -171,6 +186,7 @@ export function seedItems(today: IsoDate): Omit<Item, 'updatedAt'>[] {
       },
       { bought: 12, daysAgo: 20, lifeDays: 5 },
       today,
+      householdId,
     ),
     example(
       {
@@ -184,6 +200,7 @@ export function seedItems(today: IsoDate): Omit<Item, 'updatedAt'>[] {
       },
       { bought: 1, daysAgo: 15, lifeDays: 60 },
       today,
+      householdId,
     ),
     example(
       {
@@ -198,6 +215,7 @@ export function seedItems(today: IsoDate): Omit<Item, 'updatedAt'>[] {
       },
       { bought: 2, daysAgo: 5 },
       today,
+      householdId,
     ),
     example(
       {
@@ -211,6 +229,28 @@ export function seedItems(today: IsoDate): Omit<Item, 'updatedAt'>[] {
       },
       { bought: 2, daysAgo: 3, lifeDays: 20 },
       today,
+      householdId,
     ),
   ]
+}
+
+/** Only the e2e build seeds, and not when the address asks for empty shelves (`?empty`). */
+export function shouldSeedExamples(mode: string, search: string): boolean {
+  return mode === 'e2e' && !new URLSearchParams(search).has('empty')
+}
+
+/**
+ * The e2e build's example shelves: when this build seeds and the household has no items, adds the
+ * invented examples through the repository. Does nothing in any other build.
+ */
+export async function seedExamplesForE2e(
+  repository: ItemRepository,
+  householdId: string,
+  today: IsoDate,
+  mode: string = import.meta.env.MODE,
+  search: string = typeof window === 'undefined' ? '' : window.location.search,
+): Promise<void> {
+  if (!shouldSeedExamples(mode, search)) return
+  if ((await repository.list(householdId)).length > 0) return
+  for (const item of seedItems(today, householdId)) await repository.put(item)
 }

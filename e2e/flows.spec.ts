@@ -19,10 +19,14 @@ const reviewRow = (dialog: Locator, name: string): Locator =>
     .locator('li')
     .filter({ has: dialog.page().getByRole('button', { name: `Edit details of ${name}` }) })
 
+// Paste and Add each item are Planned until they ship; the e2e build's switch turns them on.
+const WITH_METHODS = '/app/?methods=paste,add'
+
 async function openReview(page: Page): Promise<Locator> {
-  await openSignedIn(page)
+  await openSignedIn(page, WITH_METHODS)
   await page.getByRole('button', { name: 'Fill my shelves' }).click()
   const dialog = page.getByRole('dialog', { name: 'Fill my shelves' })
+  await dialog.getByRole('button', { name: 'Paste or upload orders' }).click()
   await dialog.getByRole('textbox', { name: 'Order text' }).fill('Invented order: 2 things')
   await dialog.getByRole('button', { name: 'Read my orders' }).click()
   await expect(dialog.getByRole('heading', { name: 'Review 5 Items' })).toBeVisible()
@@ -30,11 +34,10 @@ async function openReview(page: Page): Promise<Locator> {
 }
 
 test('adds a new item through the item editor', async ({ page }) => {
-  await openSignedIn(page)
+  await openSignedIn(page, WITH_METHODS)
   await page.getByRole('button', { name: 'Fill my shelves' }).click()
   const fill = page.getByRole('dialog', { name: 'Fill my shelves' })
-  await fill.getByText('Add each item', { exact: true }).click()
-  await fill.getByRole('button', { name: 'Add an item' }).click()
+  await fill.getByRole('button', { name: 'Add each item' }).click()
 
   const editor = page.getByRole('dialog', { name: 'Add Item' })
   await expect(editor.getByRole('textbox', { name: 'Name' })).toBeFocused()

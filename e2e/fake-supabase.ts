@@ -14,6 +14,17 @@ export const WRONG_PASSWORD = 'not-the-right-one'
 
 const USER_ID = '0b7e3c1a-1111-4aaa-8bbb-00000000e2e1'
 
+/**
+ * Each invented address gets its own account id (and so its own local database, shelfie-<id>):
+ * TEST_EMAIL keeps the original id, any other address gets one derived from it.
+ */
+export function userIdFor(email: string): string {
+  if (email === TEST_EMAIL) return USER_ID
+  let hash = 0
+  for (const char of email) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+  return `0b7e3c1a-2222-4aaa-8bbb-${hash.toString(16).padStart(12, '0').slice(-12)}`
+}
+
 export interface FakeSupabaseOptions {
   /** Sign-up answers without a session, as when Supabase asks for email confirmation. */
   confirmEmail?: boolean
@@ -41,7 +52,7 @@ function base64url(value: object): string {
 
 function user(email: string) {
   return {
-    id: USER_ID,
+    id: userIdFor(email),
     aud: 'authenticated',
     role: 'authenticated',
     email,
@@ -58,7 +69,13 @@ function session(email: string) {
   const expiresAt = Math.floor(Date.now() / 1000) + 3600
   const token = [
     base64url({ alg: 'HS256', typ: 'JWT' }),
-    base64url({ sub: USER_ID, email, aud: 'authenticated', role: 'authenticated', exp: expiresAt }),
+    base64url({
+      sub: userIdFor(email),
+      email,
+      aud: 'authenticated',
+      role: 'authenticated',
+      exp: expiresAt,
+    }),
     'invented-signature',
   ].join('.')
   return {
@@ -137,10 +154,14 @@ export async function fakeSupabase(
   return calls
 }
 
-/** Opens the app and signs in through the sign-in screen, with the fake backend. */
-export async function openSignedIn(page: Page): Promise<FakeCall[]> {
+/**
+ * Opens the app and signs in through the sign-in screen, with the fake backend. The e2e build puts
+ * invented example items into the account's empty shelves (src/ui/seed.ts), so it opens on the
+ * shelves. `path` can add the e2e build's switches, such as `/app/?methods=paste,add`.
+ */
+export async function openSignedIn(page: Page, path = '/app/'): Promise<FakeCall[]> {
   const calls = await fakeSupabase(page.context())
-  await page.goto('/app/')
+  await page.goto(path)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   const tab = page.getByRole('tab', { name: 'Sign in' })
   if (await tab.isVisible().catch(() => false)) await tab.click()

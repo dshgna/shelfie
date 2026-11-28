@@ -57,8 +57,13 @@ import {
   type ReviewRow,
 } from './review'
 import { PlanLabel } from '../PlanLabel'
+import { useWide } from '../auth/AuthLayout'
+import { LogoJar } from '../Header'
+import { Leaves } from '../Leaves'
+import { ChooseMethod } from './ChooseMethod'
+import { currentMethodOverrides, methodsFor, type WiredMethodId } from './import-methods'
 
-type Step = 'orders' | 'review' | 'done'
+type Step = 'choose' | 'orders' | 'review' | 'done'
 type Method = 'paste' | 'each'
 
 const PRIMARY = `${BUTTON} border-accent bg-accent text-surface hover:opacity-90 data-disabled:opacity-50`
@@ -103,10 +108,9 @@ const shelfText = (shelf: { category: keyof typeof CATEGORY_LABELS; group: strin
 
 /**
  * A step's main button, kept in view at the bottom of the dialog's scrolling body while a long
- * list scrolls under it (small screens). The surface colour hides what scrolls behind it.
+ * list scrolls under it (small screens). The page colour hides what scrolls behind it.
  */
-const STICKY_ACTIONS =
-  'sticky bottom-0 -mx-4 -mb-4 flex flex-col items-start gap-2 bg-surface px-4 py-3 md:-mx-6 md:-mb-6 md:px-6'
+const STICKY_ACTIONS = 'sticky bottom-0 -mb-4 flex flex-col items-start gap-2 bg-bg py-3'
 
 function dayText(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number)
@@ -123,24 +127,33 @@ function Steps({ step }: { step: Step }) {
     ['review', 'Review'],
     ['done', 'Done'],
   ]
-  const at = steps.findIndex(([key]) => key === step)
+  // Choose a method is part of step 1 (Orders).
+  const at = steps.findIndex(([key]) => key === (step === 'choose' ? 'orders' : step))
   return (
-    <ol aria-label="Steps" className="flex flex-wrap gap-2 text-sm">
+    <ol aria-label="Steps" className="m-0 flex list-none items-center gap-2 p-0 text-sm">
       {steps.map(([key, label], index) => (
         <li
           key={key}
           aria-current={index === at ? 'step' : undefined}
-          className={`flex items-center gap-1.5 rounded-full border px-3 py-1 ${
-            index === at
-              ? 'border-accent font-semibold text-ink'
-              : index < at
-                ? 'border-line text-muted'
-                : 'border-line text-muted'
-          }`}
+          className="flex min-w-0 flex-1 items-center gap-2 last:flex-none md:flex-none"
         >
-          <span aria-hidden="true">{index < at ? '✓' : index + 1}</span>
-          {label}
+          <span
+            aria-hidden="true"
+            className={`grid size-[26px] flex-none place-items-center rounded-full border text-xs font-semibold ${
+              index === at
+                ? 'border-2 border-accent bg-cream text-accent'
+                : index < at
+                  ? 'border-accent bg-accent text-surface'
+                  : 'border-edge bg-surface text-muted'
+            }`}
+          >
+            {index < at ? '✓' : index + 1}
+          </span>
+          <span className={index === at ? 'font-semibold text-ink' : 'text-muted'}>{label}</span>
           {index < at && <span className="sr-only"> (done)</span>}
+          {index < steps.length - 1 && (
+            <span aria-hidden="true" className="h-px min-w-3 flex-1 bg-line md:w-28 md:flex-none" />
+          )}
         </li>
       ))}
     </ol>
@@ -701,6 +714,8 @@ interface FillDialogProps {
   onClose: () => void
   /** "Add each item": close this and open the item editor to add one. */
   onAddEach: () => void
+  /** Methods switched on (all are Planned until they ship; import-methods.ts). */
+  nowMethods?: ReadonlySet<WiredMethodId>
 }
 
 export function FillDialog({
@@ -710,8 +725,11 @@ export function FillDialog({
   today,
   onClose,
   onAddEach,
+  nowMethods = currentMethodOverrides(),
 }: FillDialogProps) {
-  const [step, setStep] = useState<Step>('orders')
+  const wide = useWide()
+  // Choose a method comes first, for everyone (first run and the Fill my shelves button).
+  const [step, setStep] = useState<Step>('choose')
   const [rows, setRows] = useState<ReviewRow[]>([])
   const [saving, setSaving] = useState(false)
   const [done, setDone] = useState('')
@@ -720,7 +738,7 @@ export function FillDialog({
 
   // Move focus to the new step's heading, so keyboard and screen reader users start at the top.
   useEffect(() => {
-    if (step !== 'orders') stepHeading.current?.focus()
+    if (step === 'review' || step === 'done') stepHeading.current?.focus()
   }, [step])
 
   const read = async (text: string) => {
@@ -766,9 +784,17 @@ export function FillDialog({
     setStep('done')
   }
 
+  const choose = (id: WiredMethodId) => {
+    if (id === 'paste') setStep('orders')
+    else onAddEach()
+  }
+
   const title =
     step === 'review' ? `Review ${rows.length} Item${rows.length === 1 ? '' : 's'}` : 'All Done'
 
+  // One full-window screen on every width (the design fills the window both ways), with the
+  // leaves of the Create account screen. The page background is on the overlay, so the leaves
+  // (behind everything, fixed) show through.
   return (
     <ModalOverlay
       isOpen
@@ -776,19 +802,29 @@ export function FillDialog({
         if (!open) onClose()
       }}
       isDismissable
-      className="fixed inset-0 z-20 flex justify-center bg-bg/80 md:items-center md:p-6"
+      className="fixed inset-0 z-20 flex bg-bg"
     >
-      <Modal className="flex h-full w-full max-w-2xl min-w-0 flex-col border-line bg-surface md:h-auto md:max-h-full md:rounded-3xl md:border">
-        <Dialog className="flex min-h-0 flex-1 flex-col safe-top safe-x safe-bottom outline-none">
-          <div className="flex flex-none flex-col gap-4 px-4 pt-4 pb-4 md:px-6 md:pt-6">
-            <div className="flex items-center gap-3">
-              <Heading slot="title" className="font-display text-2xl font-semibold">
-                Fill my shelves
-              </Heading>
+      <Modal className="flex h-dvh w-full min-w-0 flex-col">
+        <Dialog className="relative flex min-h-0 flex-1 flex-col safe-top safe-x safe-bottom outline-none">
+          <Leaves corners="both" />
+          <Heading slot="title" className="sr-only">
+            Fill my shelves
+          </Heading>
+          <div className="flex flex-none flex-col gap-3 px-4 pt-3 md:gap-4 md:px-8 md:pt-6">
+            <div className="flex items-center gap-2.5">
+              <LogoJar className="size-8 md:size-10" />
+              <p
+                aria-hidden="true"
+                className="m-0 flex min-w-0 items-baseline gap-2.5 font-display text-[22px] leading-tight font-semibold md:text-[26px]"
+              >
+                <span className="hidden md:inline">Shelfie</span>
+                <span className="hidden text-base text-muted md:inline">/</span>
+                <span>Fill My Shelves</span>
+              </p>
               <Button
                 onPress={onClose}
                 aria-label="Close Fill my shelves"
-                className={`ml-auto grid size-[44px] place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink ${FOCUS}`}
+                className={`ml-auto grid size-[44px] flex-none place-items-center rounded-xl border border-edge bg-surface text-ink hover:bg-surface-2 ${FOCUS}`}
               >
                 <svg
                   viewBox="0 0 16 16"
@@ -805,43 +841,51 @@ export function FillDialog({
           </div>
           <div
             data-scroll-region
-            className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4 md:px-6 md:pb-6"
+            className={`relative flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3 pb-4 md:px-8 md:pt-4 ${
+              step === 'choose' ? 'md:pb-8' : ''
+            }`}
           >
-            {step !== 'orders' && (
-              <h3
-                ref={stepHeading}
-                tabIndex={-1}
-                className="font-display text-xl font-semibold outline-none"
-              >
-                {title}
-              </h3>
-            )}
-            {error && (
-              <p role="alert" className="text-sm font-semibold text-danger">
-                {error}
-              </p>
-            )}
-            {step === 'orders' && (
-              <OrdersStep onRead={(text) => void read(text)} onAddEach={onAddEach} />
-            )}
-            {step === 'review' && (
-              <ReviewStep
-                rows={rows}
-                items={items}
-                today={today}
-                saving={saving}
-                onRows={setRows}
-                onAdd={() => void add()}
-              />
-            )}
-            {step === 'done' && (
-              <div className="flex flex-col gap-4">
-                <p role="status" className="text-lg">
-                  {done}
-                </p>
-                <Button onPress={onClose} className={`${PRIMARY} self-start`}>
-                  See my shelves
-                </Button>
+            {step === 'choose' ? (
+              <ChooseMethod wide={wide} methods={methodsFor(wide, nowMethods)} onChoose={choose} />
+            ) : (
+              <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+                {(step === 'review' || step === 'done') && (
+                  <h3
+                    ref={stepHeading}
+                    tabIndex={-1}
+                    className="font-display text-xl font-semibold outline-none"
+                  >
+                    {title}
+                  </h3>
+                )}
+                {error && (
+                  <p role="alert" className="text-sm font-semibold text-danger">
+                    {error}
+                  </p>
+                )}
+                {step === 'orders' && (
+                  <OrdersStep onRead={(text) => void read(text)} onAddEach={onAddEach} />
+                )}
+                {step === 'review' && (
+                  <ReviewStep
+                    rows={rows}
+                    items={items}
+                    today={today}
+                    saving={saving}
+                    onRows={setRows}
+                    onAdd={() => void add()}
+                  />
+                )}
+                {step === 'done' && (
+                  <div className="flex flex-col gap-4">
+                    <p role="status" className="text-lg">
+                      {done}
+                    </p>
+                    <Button onPress={onClose} className={`${PRIMARY} self-start`}>
+                      See my shelves
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </div>

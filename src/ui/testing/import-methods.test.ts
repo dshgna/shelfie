@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest'
+import {
+  IMPORT_METHODS,
+  methodOverrides,
+  methodsFor,
+  type ImportMethod,
+  type WiredMethodId,
+} from '../fill/import-methods'
+import { seedExamplesForE2e, shouldSeedExamples } from '../seed'
+import { createMemoryItemRepository } from '../../storage/memory-repository'
+
+describe('the import methods', () => {
+  it('are all Planned until their features ship', () => {
+    expect(IMPORT_METHODS.every((method) => method.status === 'planned')).toBe(true)
+  })
+
+  it('have the design names, and never say "Coming soon"', () => {
+    expect(IMPORT_METHODS.map((method) => method.name)).toEqual([
+      'Scan receipts and barcodes',
+      'Paste or upload orders',
+      'Upload screenshots',
+      'Add each item',
+      'Connect email',
+      'Connect to a store',
+    ])
+    expect(JSON.stringify(IMPORT_METHODS)).not.toMatch(/coming soon|claude/i)
+  })
+
+  it('only Paste and Add each item can be switched on (their screens exist)', () => {
+    // A 'now' status for a method without a screen does not type-check:
+    // @ts-expect-error Scan has no screen yet, so it can only be 'planned'.
+    const scan: ImportMethod = { ...IMPORT_METHODS[0], id: 'scan', status: 'now' }
+    expect(scan.id).toBe('scan')
+    const all = methodsFor(false, new Set<WiredMethodId>(['paste', 'add']))
+    expect(all.filter((method) => method.status === 'now').map((method) => method.id)).toEqual([
+      'paste',
+      'add',
+    ])
+  })
+
+  it('the phone lists Scan first; the web lists it last', () => {
+    expect(methodsFor(false)[0]?.id).toBe('scan')
+    expect(methodsFor(true).at(-1)?.id).toBe('scan')
+  })
+})
+
+describe('the e2e-only ?methods= switch', () => {
+  it('works in the e2e build, for wired methods only', () => {
+    expect([...methodOverrides('e2e', '?methods=paste,add')]).toEqual(['paste', 'add'])
+    expect([...methodOverrides('e2e', '?methods=scan,email,add')]).toEqual(['add'])
+    expect([...methodOverrides('e2e', '')]).toEqual([])
+  })
+
+  it('is ignored in every other mode', () => {
+    for (const mode of ['production', 'development', 'native', 'test']) {
+      expect([...methodOverrides(mode, '?methods=paste,add')]).toEqual([])
+    }
+  })
+})
+
+describe('example shelves', () => {
+  it('are seeded only by the e2e build, and not with ?empty', () => {
+    expect(shouldSeedExamples('e2e', '')).toBe(true)
+    expect(shouldSeedExamples('e2e', '?empty')).toBe(false)
+    for (const mode of ['production', 'native', 'development', 'test']) {
+      expect(shouldSeedExamples(mode, '')).toBe(false)
+    }
+  })
+
+  it('production and native builds never put anything into an account', async () => {
+    for (const mode of ['production', 'native']) {
+      const repo = createMemoryItemRepository({ now: () => '2026-11-28T09:00:00.000Z' })
+      await seedExamplesForE2e(repo, 'household-a', '2026-11-28', mode, '')
+      expect(await repo.list('household-a')).toEqual([])
+    }
+  })
+
+  it('the e2e build fills an empty account once, in that household', async () => {
+    const repo = createMemoryItemRepository({ now: () => '2026-11-28T09:00:00.000Z' })
+    await seedExamplesForE2e(repo, 'household-a', '2026-11-28', 'e2e', '')
+    const first = await repo.list('household-a')
+    expect(first.length).toBeGreaterThan(0)
+    expect(first.every((item) => item.householdId === 'household-a')).toBe(true)
+    await seedExamplesForE2e(repo, 'household-a', '2026-11-28', 'e2e', '')
+    expect(await repo.list('household-a')).toHaveLength(first.length)
+  })
+})

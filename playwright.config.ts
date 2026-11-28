@@ -17,7 +17,11 @@ export default defineConfig({
   use: { baseURL: 'http://localhost:4173', trace: 'on-first-retry' },
   webServer: [
     {
-      command: 'npm run build && npm run preview',
+      // `--mode e2e`: the e2e build, which puts invented example items into empty shelves (unless
+      // the address has ?empty) and honours ?methods= (src/ui/seed.ts, src/ui/fill/import-methods.ts).
+      // Production and native builds do neither.
+      command:
+        'tsc --noEmit && vite build --mode e2e && node scripts/build-site.mjs && npm run preview',
       // The e2e build talks to a fake Supabase project that e2e/fake-supabase.ts answers in the
       // browser; these override any .env.local values, so no test can reach a real project.
       env: { VITE_SUPABASE_URL: FAKE_SUPABASE_ORIGIN, VITE_SUPABASE_ANON_KEY: FAKE_ANON_KEY },

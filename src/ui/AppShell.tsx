@@ -19,6 +19,9 @@ import { ShoppingTab, type ShoppingState } from './ShoppingTab'
 import type { ShoppingLine } from './shopping'
 import { shelvesFor } from './shelf-view'
 import { StatsHeader } from './StatsHeader'
+import { useFirstRunFill } from './first-run'
+import { Loading } from './Loading'
+import { FILL_BUTTON_ID } from './MainActions'
 import { useChangeQuantity } from './useChangeQuantity'
 import { useItems } from './useItems'
 
@@ -69,12 +72,13 @@ interface AppShellProps {
 }
 
 export function AppShell({ repository, householdId, onOpenAccount = () => {} }: AppShellProps) {
-  const items = useItems(repository, householdId)
+  const { items, loaded } = useItems(repository, householdId)
   const changeQuantity = useChangeQuantity(repository)
   const [page, setPage] = useState<Page>('inventory')
   const [editorTarget, setEditorTarget] = useState<EditorTarget | null>(null)
   const [focusItemId, setFocusItemId] = useState<string | null>(null)
-  const [fillOpen, setFillOpen] = useState(false)
+  // Empty shelves open Fill my shelves first (first-run.ts); after that only the person opens it.
+  const [fillOpen, setFillOpen] = useFirstRunFill(loaded, items.length)
   // Kept here, not in the tab, so ticks and numbers survive switching tabs (as in the prototype).
   const [shopping, setShopping] = useState<ShoppingState>({ buy: {}, checked: new Set() })
 
@@ -145,6 +149,9 @@ export function AppShell({ repository, householdId, onOpenAccount = () => {} }: 
     setPage('inventory')
     if (value !== 'all' && value !== 'attention') setPanelOpen(true)
   }
+
+  // No empty shelves (and no Fill my shelves) until the items have loaded: Loading meanwhile.
+  if (!loaded) return <Loading />
 
   return (
     // Small screens: the header (with the two main actions) stays put and the rest scrolls in its
@@ -297,7 +304,11 @@ export function AppShell({ repository, householdId, onOpenAccount = () => {} }: 
           items={items}
           householdId={householdId}
           today={today}
-          onClose={() => setFillOpen(false)}
+          onClose={() => {
+            setFillOpen(false)
+            // Back to the Fill my shelves button, also when it opened by itself on empty shelves.
+            requestAnimationFrame(() => document.getElementById(FILL_BUTTON_ID)?.focus())
+          }}
           onAddEach={() => {
             setFillOpen(false)
             setEditorTarget({ kind: 'add', householdId })

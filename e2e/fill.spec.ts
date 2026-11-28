@@ -5,10 +5,16 @@ import { FAKE_SUPABASE_ORIGIN, openSignedIn } from './fake-supabase'
 // Rice Water Toner, Gentle Gel Wash (unsure shelf), Lemon Washing-Up Liquid and Lavender Bath
 // Salts (returned).
 
+// The e2e build's switch: Paste and Add each item are Planned until they ship, so these tests
+// switch them on (src/ui/fill/import-methods.ts) and go through Choose a method first.
+const WITH_METHODS = '/app/?methods=paste,add'
+
 async function openFill(page: Page): Promise<Locator> {
-  await openSignedIn(page)
+  await openSignedIn(page, WITH_METHODS)
   await page.getByRole('button', { name: 'Fill my shelves' }).click()
-  return page.getByRole('dialog', { name: 'Fill my shelves' })
+  const dialog = page.getByRole('dialog', { name: 'Fill my shelves' })
+  await dialog.getByRole('button', { name: 'Paste or upload orders' }).click()
+  return dialog
 }
 
 async function openReview(page: Page): Promise<Locator> {
@@ -207,6 +213,7 @@ test('closing the dialog discards the review', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await page.getByRole('button', { name: 'Fill my shelves' }).click()
+  await dialog.getByRole('button', { name: 'Paste or upload orders' }).click()
   await expect(dialog.getByRole('textbox', { name: 'Order text' })).toHaveValue('')
   await expect(dialog.getByRole('button', { name: /^Edit details of/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Open Rice Water Toner to edit' })).toHaveCount(0)

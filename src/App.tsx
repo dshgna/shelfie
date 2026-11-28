@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react'
 import { appBasePath, currentBuild, isResetPasswordPath } from './app-paths'
 import { useAuth } from './auth/useAuth'
 import { startOfToday } from './domain/dates'
+import { createDexieItemRepository } from './storage/dexie-repository'
 import { openUserProfile } from './storage/firstRun'
-import { createMemoryItemRepository } from './storage/memory-repository'
+import type { ItemRepository } from './storage/repository'
 import { AccountSettings, PrivacySettings } from './ui/account/AccountSettings'
 import { ACCOUNT_MENU_ID } from './ui/account/AccountMenu'
 import { AppShell } from './ui/AppShell'
 import { AuthScreens, type AuthView } from './ui/auth/AuthScreens'
-import { SEED_HOUSEHOLD_ID, seedItems } from './ui/seed'
+import { Loading } from './ui/Loading'
+import { seedExamplesForE2e } from './ui/seed'
 import { Unavailable } from './ui/Unavailable'
 
 /** The reset email's link opens /app/reset-password/ (with or without the trailing slash). */
@@ -73,67 +75,53 @@ export default function App() {
   return <AuthScreens key={initialView} initialView={initialView} notice={notice} />
 }
 
-function Loading() {
-  return (
-    <div className="safe-top safe-x">
-      <p role="status" className="p-4">
-        Loading
-      </p>
-    </div>
-  )
-}
-
 /**
- * Opens the account's own database and makes sure it has a local profile, then shows the shelves.
- * The database is closed (not deleted) on sign-out, so the data stays on the device.
- *
- * The shelves still use the in-memory repository with invented example items until the app is
- * wired to the Dexie repository. One repository is created and shared, as repository.ts asks.
+ * Opens the account's own database (shelfie-<userId>) and makes sure it has a local profile, then
+ * shows the shelves, read and written through the Dexie item repository for the profile's
+ * household. One repository is created and shared, as repository.ts asks. Real accounts start with
+ * empty shelves; only the e2e build puts invented examples in (seed.ts). The database is closed
+ * (not deleted) on sign-out, so the data stays on the device.
  */
 function SignedInApp({ userId }: { userId: string }) {
-  const [ready, setReady] = useState(false)
+  const [shelves, setShelves] = useState<{
+    repository: ItemRepository
+    householdId: string
+  } | null>(null)
   const [screen, setScreen] = useState<'shelves' | 'account' | 'privacy'>('shelves')
   const [failure, setFailure] = useState<unknown>(null)
-  const [repository] = useState(() =>
-    createMemoryItemRepository({ now: () => new Date().toISOString() }),
-  )
 
   useEffect(() => {
     let closed = false
     let close = () => {}
-    openUserProfile(userId, { now: () => new Date(), newId: () => crypto.randomUUID() }).then(
-      ({ db }) => {
+    openUserProfile(userId, { now: () => new Date(), newId: () => crypto.randomUUID() })
+      .then(async ({ db, household }) => {
         if (closed) {
           db.close()
           return
         }
         close = () => db.close()
-        setReady(true)
-      },
-      (error: unknown) => {
+        const repository = createDexieItemRepository(db, { now: () => new Date().toISOString() })
+        await seedExamplesForE2e(repository, household.id, startOfToday(new Date()))
+        if (!closed) setShelves({ repository, householdId: household.id })
+      })
+      .catch((error: unknown) => {
         if (!closed) setFailure(error)
-      },
-    )
+      })
     return () => {
       closed = true
       close()
     }
   }, [userId])
 
-  useEffect(() => {
-    const today = startOfToday(new Date())
-    for (const item of seedItems(today)) void repository.put(item)
-  }, [repository])
-
   if (failure) throw failure
-  if (!ready) return <Loading />
+  if (!shelves) return <Loading />
   return (
     <>
       {/* The shelves stay mounted (hidden) while Account settings is open, so nothing is lost. */}
       <div hidden={screen !== 'shelves'}>
         <AppShell
-          repository={repository}
-          householdId={SEED_HOUSEHOLD_ID}
+          repository={shelves.repository}
+          householdId={shelves.householdId}
           onOpenAccount={() => setScreen('account')}
         />
       </div>

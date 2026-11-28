@@ -14,10 +14,13 @@ const ICON = {
   strokeLinejoin: 'round',
 } as const
 
+/** The Fill my shelves button's id, so focus can come back to it when the dialog closes. */
+export const FILL_BUTTON_ID = 'fill-my-shelves-button'
+
 export function MainActions({ onFill, onShopNow }: { onFill: () => void; onShopNow: () => void }) {
   return (
     <div className="flex w-full gap-2 md:w-auto">
-      <Button className={`${ACTION} border-accent bg-accent`} onPress={onFill}>
+      <Button id={FILL_BUTTON_ID} className={`${ACTION} border-accent bg-accent`} onPress={onFill}>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" {...ICON}>
           <path d="M12 5v14M5 12h14" />
         </svg>
