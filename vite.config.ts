@@ -1,8 +1,16 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { readFileSync } from 'node:fs'
 import { VitePWA } from 'vite-plugin-pwa'
 import { APP_BASE } from './security-headers'
+
+/** package.json's version, as __APP_VERSION__ in app code (the error screen's details). */
+const APP_VERSION = (
+  JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+    version: string
+  }
+).version
 
 /** `vite build --mode native` (npm run build:native): the Capacitor app's web assets. */
 export const NATIVE_MODE = 'native'
@@ -21,6 +29,7 @@ export default defineConfig(({ mode }) => {
   const native = mode === NATIVE_MODE
   return {
     base: native ? './' : APP_BASE,
+    define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
     build: native
       ? { outDir: NATIVE_OUT_DIR, emptyOutDir: true }
       : { outDir: 'dist/app', emptyOutDir: true },

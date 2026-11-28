@@ -3,7 +3,7 @@
 // are two tabs of one card; elsewhere links switch screens. Focus moves to the new screen's first
 // field (or heading) when the screen changes, but not when a tab is chosen with the keyboard.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Tab, TabList, TabPanel, Tabs, type Key } from 'react-aria-components'
 import { AuthLayout, PhoneEntry, useWide } from './AuthLayout'
 import { CheckEmail } from './CheckEmail'
@@ -11,6 +11,7 @@ import { CreateAccount } from './CreateAccount'
 import { ForgotPassword } from './ForgotPassword'
 import { ResetPassword } from './ResetPassword'
 import { SignIn } from './SignIn'
+import { recordStep } from '../steps'
 import { FOCUS } from './styles'
 
 export type AuthView = 'create' | 'signIn' | 'forgot' | 'checkSignup' | 'checkReset' | 'reset'
@@ -49,6 +50,12 @@ export function AuthScreens({
   const [email, setEmail] = useState('')
   const go = (view: AuthView) => setScreen({ view, focus: true })
   const { view, focus } = screen
+
+  // The error screen's "Last steps" (steps.ts).
+  useEffect(() => {
+    if (view === 'create') recordStep('Create account')
+    if (view === 'signIn') recordStep('Sign in')
+  }, [view])
 
   const create = (
     <CreateAccount

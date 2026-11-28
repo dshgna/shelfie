@@ -7,3 +7,6 @@ interface ImportMetaEnv {
   /** The Supabase anon (publishable) key. Never a service-role key (CLAUDE.md privacy rule 4). */
   readonly VITE_SUPABASE_ANON_KEY?: string
 }
+
+/** package.json's version, filled in by Vite at build time (vite.config.ts `define`). */
+declare const __APP_VERSION__: string

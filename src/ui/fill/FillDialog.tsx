@@ -57,6 +57,7 @@ import {
   type ReviewRow,
 } from './review'
 import { PlanLabel } from '../PlanLabel'
+import { recordStep } from '../steps'
 
 type Step = 'orders' | 'review' | 'done'
 type Method = 'paste' | 'each'
@@ -712,6 +713,10 @@ export function FillDialog({
   onAddEach,
 }: FillDialogProps) {
   const [step, setStep] = useState<Step>('orders')
+  // The error screen's "Last steps" (steps.ts).
+  useEffect(() => {
+    if (step === 'review') recordStep('Review')
+  }, [step])
   const [rows, setRows] = useState<ReviewRow[]>([])
   const [saving, setSaving] = useState(false)
   const [done, setDone] = useState('')
