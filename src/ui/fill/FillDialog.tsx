@@ -101,6 +101,13 @@ const OPTIONS: readonly { id: string; name: string; detail: string; now: boolean
 const shelfText = (shelf: { category: keyof typeof CATEGORY_LABELS; group: string }) =>
   `${CATEGORY_LABELS[shelf.category]} › ${shelf.group}`
 
+/**
+ * A step's main button, kept in view at the bottom of the dialog's scrolling body while a long
+ * list scrolls under it (small screens). The surface colour hides what scrolls behind it.
+ */
+const STICKY_ACTIONS =
+  'sticky bottom-0 -mx-4 -mb-4 flex flex-col items-start gap-2 bg-surface px-4 py-3 md:-mx-6 md:-mb-6 md:px-6'
+
 function dayText(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number)
   return new Date(Date.UTC(y ?? 2000, (m ?? 1) - 1, d ?? 1)).toLocaleDateString(undefined, {
@@ -118,7 +125,7 @@ function Steps({ step }: { step: Step }) {
   ]
   const at = steps.findIndex(([key]) => key === step)
   return (
-    <ol aria-label="Steps" className="flex gap-2 text-sm">
+    <ol aria-label="Steps" className="flex flex-wrap gap-2 text-sm">
       {steps.map(([key, label], index) => (
         <li
           key={key}
@@ -207,7 +214,7 @@ function OrdersStep({
               rows={6}
               maxLength={40000}
               placeholder="Paste order text here, from your shop's order page or app."
-              className={`w-full rounded-xl border border-edge bg-surface p-3 text-base text-ink ${FOCUS}`}
+              className={`w-full rounded-xl border border-edge bg-surface p-3 text-[max(1rem,16px)] text-ink ${FOCUS}`}
             />
             <Text slot="description" className="text-sm text-muted">
               Screenshots are planned.
@@ -221,18 +228,21 @@ function OrdersStep({
               the items it finds, not the text.
             </p>
           </div>
-          <Button
-            isDisabled={text.trim() === ''}
-            onPress={() => onRead(text)}
-            className={`${PRIMARY} self-start`}
-          >
+        </section>
+      ) : null}
+      {/* Directly in the step (not in the section), so it can stay in view over the whole step. */}
+      {method === 'paste' ? (
+        <div className={STICKY_ACTIONS}>
+          <Button isDisabled={text.trim() === ''} onPress={() => onRead(text)} className={PRIMARY}>
             Read my orders
           </Button>
-        </section>
+        </div>
       ) : (
-        <Button onPress={onAddEach} className={`${PRIMARY} self-start`}>
-          Add an item
-        </Button>
+        <div className={STICKY_ACTIONS}>
+          <Button onPress={onAddEach} className={PRIMARY}>
+            Add an item
+          </Button>
+        </div>
       )}
     </div>
   )
@@ -664,14 +674,18 @@ function ReviewStep({
           />
         ))}
       </ul>
-      <Button
-        isDisabled={adding === 0 || saving || editing !== null}
-        onPress={onAdd}
-        className={`${PRIMARY} self-start`}
-      >
-        {adding === 0 ? 'Nothing to add' : `Add ${adding} to my shelves`}
-      </Button>
-      {editing !== null && <p className="text-sm text-muted">Finish editing to add your items.</p>}
+      <div className={STICKY_ACTIONS}>
+        <Button
+          isDisabled={adding === 0 || saving || editing !== null}
+          onPress={onAdd}
+          className={PRIMARY}
+        >
+          {adding === 0 ? 'Nothing to add' : `Add ${adding} to my shelves`}
+        </Button>
+        {editing !== null && (
+          <p className="text-sm text-muted">Finish editing to add your items.</p>
+        )}
+      </div>
     </div>
   )
 }
@@ -762,68 +776,75 @@ export function FillDialog({
         if (!open) onClose()
       }}
       isDismissable
-      className="fixed inset-0 z-20 overflow-y-auto bg-bg/80 p-0 md:p-6"
+      className="fixed inset-0 z-20 flex justify-center bg-bg/80 md:items-center md:p-6"
     >
-      <Modal className="mx-auto min-h-full w-full max-w-2xl border-line bg-surface p-4 md:min-h-0 md:rounded-3xl md:border md:p-6">
-        <Dialog className="flex flex-col gap-4 outline-none">
-          <div className="flex items-center gap-3">
-            <Heading slot="title" className="font-display text-2xl font-semibold">
-              Fill my shelves
-            </Heading>
-            <Button
-              onPress={onClose}
-              aria-label="Close Fill my shelves"
-              className={`ml-auto grid size-[44px] place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink ${FOCUS}`}
-            >
-              <svg
-                viewBox="0 0 16 16"
-                width="16"
-                height="16"
-                aria-hidden="true"
-                className="fill-none stroke-current [stroke-width:2] [stroke-linecap:round]"
+      <Modal className="flex h-full w-full max-w-2xl min-w-0 flex-col border-line bg-surface md:h-auto md:max-h-full md:rounded-3xl md:border">
+        <Dialog className="flex min-h-0 flex-1 flex-col safe-top safe-x safe-bottom outline-none">
+          <div className="flex flex-none flex-col gap-4 px-4 pt-4 pb-4 md:px-6 md:pt-6">
+            <div className="flex items-center gap-3">
+              <Heading slot="title" className="font-display text-2xl font-semibold">
+                Fill my shelves
+              </Heading>
+              <Button
+                onPress={onClose}
+                aria-label="Close Fill my shelves"
+                className={`ml-auto grid size-[44px] place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink ${FOCUS}`}
               >
-                <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
-              </svg>
-            </Button>
-          </div>
-          <Steps step={step} />
-          {step !== 'orders' && (
-            <h3
-              ref={stepHeading}
-              tabIndex={-1}
-              className="font-display text-xl font-semibold outline-none"
-            >
-              {title}
-            </h3>
-          )}
-          {error && (
-            <p role="alert" className="text-sm font-semibold text-danger">
-              {error}
-            </p>
-          )}
-          {step === 'orders' && (
-            <OrdersStep onRead={(text) => void read(text)} onAddEach={onAddEach} />
-          )}
-          {step === 'review' && (
-            <ReviewStep
-              rows={rows}
-              items={items}
-              today={today}
-              saving={saving}
-              onRows={setRows}
-              onAdd={() => void add()}
-            />
-          )}
-          {step === 'done' && (
-            <div className="flex flex-col gap-4">
-              <p role="status" className="text-lg">
-                {done}
-              </p>
-              <Button onPress={onClose} className={`${PRIMARY} self-start`}>
-                See my shelves
+                <svg
+                  viewBox="0 0 16 16"
+                  width="16"
+                  height="16"
+                  aria-hidden="true"
+                  className="fill-none stroke-current [stroke-width:2] [stroke-linecap:round]"
+                >
+                  <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+                </svg>
               </Button>
             </div>
-          )}
+            <Steps step={step} />
+          </div>
+          <div
+            data-scroll-region
+            className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4 md:px-6 md:pb-6"
+          >
+            {step !== 'orders' && (
+              <h3
+                ref={stepHeading}
+                tabIndex={-1}
+                className="font-display text-xl font-semibold outline-none"
+              >
+                {title}
+              </h3>
+            )}
+            {error && (
+              <p role="alert" className="text-sm font-semibold text-danger">
+                {error}
+              </p>
+            )}
+            {step === 'orders' && (
+              <OrdersStep onRead={(text) => void read(text)} onAddEach={onAddEach} />
+            )}
+            {step === 'review' && (
+              <ReviewStep
+                rows={rows}
+                items={items}
+                today={today}
+                saving={saving}
+                onRows={setRows}
+                onAdd={() => void add()}
+              />
+            )}
+            {step === 'done' && (
+              <div className="flex flex-col gap-4">
+                <p role="status" className="text-lg">
+                  {done}
+                </p>
+                <Button onPress={onClose} className={`${PRIMARY} self-start`}>
+                  See my shelves
+                </Button>
+              </div>
+            )}
+          </div>
         </Dialog>
       </Modal>
     </ModalOverlay>

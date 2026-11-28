@@ -115,7 +115,7 @@ function Line({
             onChange={(value) => {
               if (Number.isInteger(value) && value >= 1) onBuyChange(item.id, value)
             }}
-            className="flex items-center gap-2"
+            className="flex min-w-0 flex-wrap items-center gap-2"
           >
             <span aria-hidden="true" className="text-sm text-muted">
               Buy
@@ -133,7 +133,7 @@ function Line({
                 </svg>
               </Button>
               <Input
-                className={`h-[44px] w-12 rounded-xl border border-edge bg-surface text-center tabular-nums ${FOCUS}`}
+                className={`h-[44px] w-12 rounded-xl border border-edge bg-surface text-center text-[max(1rem,16px)] tabular-nums ${FOCUS}`}
               />
               <Button slot="increment" className={STEP}>
                 <svg

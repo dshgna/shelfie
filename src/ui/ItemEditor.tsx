@@ -25,8 +25,11 @@ import {
 } from './item-form'
 import { BUTTON, CATEGORY_OPTIONS, DANGER, Field, FieldSelect, SECONDARY } from './fields'
 
-const OVERLAY = 'fixed inset-0 z-20 grid place-items-center overflow-y-auto bg-bg/80 p-4'
-const PANEL = 'w-full rounded-3xl border border-line bg-surface p-5 md:p-6'
+// Small screens: the dialog is never taller than the window (inside the notch and home bar). Its
+// fields scroll in their own region, and the buttons stay in view under them.
+const OVERLAY =
+  'fixed inset-0 z-20 flex items-center justify-center bg-bg/80 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]'
+const PANEL = 'flex max-h-full w-full min-w-0 flex-col rounded-3xl border border-line bg-surface'
 
 export type EditorTarget =
   | { kind: 'edit'; item: Item }
@@ -51,7 +54,7 @@ function ConfirmDelete({
 }) {
   return (
     <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable className={OVERLAY}>
-      <Modal className={`${PANEL} max-w-sm`}>
+      <Modal className={`${PANEL} max-w-sm overflow-y-auto p-5 md:p-6`}>
         <Dialog role="alertdialog" className="flex flex-col gap-3 outline-none">
           {({ close }) => (
             <>
@@ -166,98 +169,106 @@ export function ItemEditor({ target, repository, today, onClose }: ItemEditorPro
       className={OVERLAY}
     >
       <Modal className={`${PANEL} max-w-xl`}>
-        <Dialog className="outline-none">
+        <Dialog className="flex min-h-0 flex-1 flex-col outline-none">
           <Form
             validationBehavior="aria"
             onSubmit={(event) => {
               event.preventDefault()
               void save()
             }}
-            className="flex flex-col gap-4"
+            className="flex min-h-0 flex-1 flex-col"
           >
-            <Heading slot="title" className="font-display text-2xl font-semibold">
+            <Heading
+              slot="title"
+              className="flex-none px-5 pt-5 pb-3 font-display text-2xl font-semibold md:px-6 md:pt-6"
+            >
               {editing ? 'Edit Item' : 'Add Item'}
             </Heading>
-            <div className="grid gap-3 md:grid-cols-2">
-              <div className="md:col-span-2">
+            <div
+              data-scroll-region
+              className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-1 md:px-6"
+            >
+              <div className="grid min-w-0 gap-3 md:grid-cols-2">
+                <div className="md:col-span-2">
+                  <Field
+                    label="Name"
+                    value={values.name}
+                    onChange={(name) => set({ name })}
+                    error={errors.fields.name}
+                    inputRef={refs.name}
+                    maxLength={MAX_LENGTH.name}
+                    autoFocus
+                  />
+                </div>
                 <Field
-                  label="Name"
-                  value={values.name}
-                  onChange={(name) => set({ name })}
-                  error={errors.fields.name}
-                  inputRef={refs.name}
-                  maxLength={MAX_LENGTH.name}
-                  autoFocus
+                  label="Brand"
+                  value={values.brand}
+                  onChange={(brand) => set({ brand })}
+                  maxLength={MAX_LENGTH.brand}
+                />
+                <Field
+                  label="Size"
+                  value={values.size}
+                  onChange={(size) => set({ size })}
+                  maxLength={MAX_LENGTH.size}
+                />
+                <Field
+                  label={editing ? 'In stock' : 'Count'}
+                  value={values.count}
+                  onChange={(count) => set({ count })}
+                  error={errors.fields.count}
+                  inputRef={refs.count}
+                  inputMode="numeric"
+                />
+                {!editing && (
+                  <Field
+                    label="Bought"
+                    type="date"
+                    value={values.bought}
+                    onChange={(bought) => set({ bought })}
+                    error={errors.fields.bought}
+                    inputRef={refs.bought}
+                    description="Leave blank for today."
+                  />
+                )}
+                <FieldSelect
+                  label="Shelf"
+                  value={values.category}
+                  options={CATEGORY_OPTIONS}
+                  onChange={(category: Category) => set({ category, group: firstGroup(category) })}
+                />
+                <FieldSelect
+                  label="Group"
+                  value={values.group}
+                  options={groupOptions(values.category, editing?.group).map((group) => ({
+                    id: group,
+                    label: group,
+                  }))}
+                  onChange={(group) => set({ group })}
+                />
+                <Field
+                  label="Days one lasts"
+                  value={values.days}
+                  onChange={(days) => set({ days })}
+                  error={errors.fields.days}
+                  inputRef={refs.days}
+                  inputMode="numeric"
+                  description={
+                    blankIsTypical
+                      ? `Leave blank for the typical estimate: about ${typical} days.`
+                      : 'Optional.'
+                  }
                 />
               </div>
-              <Field
-                label="Brand"
-                value={values.brand}
-                onChange={(brand) => set({ brand })}
-                maxLength={MAX_LENGTH.brand}
-              />
-              <Field
-                label="Size"
-                value={values.size}
-                onChange={(size) => set({ size })}
-                maxLength={MAX_LENGTH.size}
-              />
-              <Field
-                label={editing ? 'In stock' : 'Count'}
-                value={values.count}
-                onChange={(count) => set({ count })}
-                error={errors.fields.count}
-                inputRef={refs.count}
-                inputMode="numeric"
-              />
-              {!editing && (
-                <Field
-                  label="Bought"
-                  type="date"
-                  value={values.bought}
-                  onChange={(bought) => set({ bought })}
-                  error={errors.fields.bought}
-                  inputRef={refs.bought}
-                  description="Leave blank for today."
-                />
+              {errors.other.length > 0 && (
+                <div role="alert" className="text-sm font-semibold text-danger">
+                  {errors.other.map((message) => (
+                    <p key={message}>{message}</p>
+                  ))}
+                </div>
               )}
-              <FieldSelect
-                label="Shelf"
-                value={values.category}
-                options={CATEGORY_OPTIONS}
-                onChange={(category: Category) => set({ category, group: firstGroup(category) })}
-              />
-              <FieldSelect
-                label="Group"
-                value={values.group}
-                options={groupOptions(values.category, editing?.group).map((group) => ({
-                  id: group,
-                  label: group,
-                }))}
-                onChange={(group) => set({ group })}
-              />
-              <Field
-                label="Days one lasts"
-                value={values.days}
-                onChange={(days) => set({ days })}
-                error={errors.fields.days}
-                inputRef={refs.days}
-                inputMode="numeric"
-                description={
-                  blankIsTypical
-                    ? `Leave blank for the typical estimate: about ${typical} days.`
-                    : 'Optional.'
-                }
-              />
             </div>
-            {errors.other.length > 0 && (
-              <div role="alert" className="text-sm font-semibold text-danger">
-                {errors.other.map((message) => (
-                  <p key={message}>{message}</p>
-                ))}
-              </div>
-            )}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-none flex-wrap items-center gap-2 px-5 pt-3 pb-5 md:px-6 md:pb-6">
               <Button
                 type="submit"
                 isDisabled={saving}

@@ -97,9 +97,12 @@ export function LockIcon({ size = 18 }: { size?: number }) {
 
 function BrandPanel() {
   return (
-    <section aria-label="About Shelfie" className="flex flex-col gap-5">
+    <section
+      aria-label="About Shelfie"
+      className="flex flex-col gap-[clamp(0.75rem,2.6dvh,1.25rem)]"
+    >
       <Wordmark size="web" />
-      <Mascot mood="happy" gauge={80} onLedge className="w-[150px]" />
+      <Mascot mood="happy" gauge={80} onLedge className="w-[clamp(96px,calc(25dvh-50px),150px)]" />
       <h1 className="m-0 max-w-[16ch] font-display text-[44px] leading-[1.1] font-semibold">
         {HEADLINE}
       </h1>
@@ -130,18 +133,25 @@ function BrandPanel() {
 export function AuthLayout({
   wide,
   leaves = 'default',
+  scroll = 'regions',
   children,
 }: {
   wide: boolean
   /** 'both': leaves in both corners on the phone too (the phone entry page). */
   leaves?: 'default' | 'both'
+  /**
+   * Phone only. 'page': at least the window's height, and the page scrolls normally when the
+   * content can't fit (the entry page, which sizes itself to fit). 'regions': exactly the window's
+   * height, and the screen scrolls inside its own region under a bar that stays put (PhoneBar).
+   */
+  scroll?: 'page' | 'regions'
   children: ReactNode
 }) {
   if (wide) {
     return (
-      <div className="relative min-h-dvh">
+      <div className="relative min-h-dvh safe-top safe-x safe-bottom">
         <Leaves />
-        <div className="mx-auto grid min-h-dvh max-w-[72rem] grid-cols-[minmax(0,1fr)_480px] items-center gap-14 px-8 pt-7 pb-10">
+        <div className="mx-auto grid min-h-dvh max-w-[72rem] grid-cols-[minmax(0,1fr)_480px] items-center gap-14 px-8 pt-[clamp(1rem,4dvh,1.75rem)] pb-[clamp(1rem,5dvh,2.5rem)]">
           <BrandPanel />
           <main className="flex flex-col gap-[18px] rounded-3xl border border-ink/15 bg-surface p-6 shadow-xl shadow-ink/10">
             {children}
@@ -151,9 +161,9 @@ export function AuthLayout({
     )
   }
   return (
-    <div className="relative min-h-dvh">
+    <div className={`relative flex flex-col safe-x ${scroll === 'page' ? 'min-h-dvh' : 'h-dvh'}`}>
       <Leaves corners={leaves} />
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4">{children}</main>
+      <main className="flex min-h-0 flex-1 flex-col">{children}</main>
     </div>
   )
 }
@@ -162,16 +172,29 @@ export function AuthLayout({
  * Phone Create account and Sign in (the iOS and Android design, also used on narrow web windows):
  * the happy jar and the Shelfie wordmark centred, a visually hidden page heading, and the two tabs
  * and their form. (The design's footer line was dropped by the owner, 28 Nov 2026.)
+ *
+ * Fitting the window, CSS only (owner, 28 Nov 2026): centred vertically when there is room. As the
+ * window gets shorter the top padding goes first (full 6rem at about 850px tall, gone by 700px),
+ * then the jar and the wordmark shrink smoothly (full size down to 680px tall; about 90px and
+ * 32px at 568px; never below 56px and 28px). The form never shrinks. When it still can't fit
+ * (landscape, very large text, the keyboard open) the page scrolls normally.
  */
 export function PhoneEntry({ heading, children }: { heading: string; children: ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col items-center gap-3.5 px-6 pt-24 pb-[30px]">
-      <Mascot mood="happy" gauge={80} onLedge className="w-[124px]" />
-      <p className="m-0 mt-1.5 font-display text-5xl leading-none font-semibold tracking-tight text-ink">
-        Shelfie
-      </p>
-      <h1 className="sr-only">{heading}</h1>
-      <div className="mt-1.5 w-full max-w-[342px]">{children}</div>
+    <div className="flex flex-1 flex-col justify-center safe-top safe-bottom">
+      <div className="flex w-full flex-col items-center gap-[clamp(0.5rem,2dvh,1.25rem)] px-6 pt-[clamp(0.5rem,calc((100dvh-700px)*0.6),6rem)] pb-[clamp(0.5rem,calc(10dvh-54px),30px)]">
+        <Mascot
+          mood="happy"
+          gauge={80}
+          onLedge
+          className="w-[clamp(56px,calc(30dvh-80px),124px)] flex-none"
+        />
+        <p className="m-0 font-display text-[clamp(28px,calc(14dvh-47px),48px)] leading-none font-semibold tracking-tight text-ink">
+          Shelfie
+        </p>
+        <h1 className="sr-only">{heading}</h1>
+        <div className="mx-auto w-full max-w-[342px] min-w-0">{children}</div>
+      </div>
     </div>
   )
 }
@@ -193,9 +216,9 @@ function BackIcon() {
 /** The jar with a speech bubble, as on the phone screens. */
 function Bubble({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-none items-end gap-2.5">
+    <div className="flex min-w-0 flex-none items-end gap-2.5">
       <Mascot mood="happy" gauge={80} className="w-[58px] flex-none" />
-      <p className="m-0 mb-3.5 rounded-[16px_16px_16px_4px] border border-ink/15 bg-surface px-3.5 py-2.5 text-[15px] leading-snug font-medium text-ink">
+      <p className="m-0 mb-3.5 min-w-0 rounded-[16px_16px_16px_4px] border border-ink/15 bg-surface px-3.5 py-2.5 text-[15px] leading-snug font-medium break-words text-ink">
         {children}
       </p>
     </div>
@@ -220,25 +243,29 @@ export function PhoneBar({
 }) {
   return (
     <>
-      <div className="flex flex-none items-center gap-2.5 px-4 pt-3.5 pb-2">
-        <Button
-          aria-label={backLabel}
-          onPress={onBack}
-          className={`grid size-[44px] flex-none place-items-center rounded-xl border border-edge bg-surface text-ink data-hovered:bg-surface-2 ${FOCUS}`}
-        >
-          <BackIcon />
-        </Button>
-        <h1
-          ref={headingRef}
-          tabIndex={-1}
-          className="m-0 flex-1 font-display text-[22px] leading-tight font-semibold outline-none"
-        >
-          {title}
-        </h1>
+      <div className="flex-none safe-top">
+        <div className="mx-auto flex max-w-md items-center gap-2.5 px-4 pt-3.5 pb-2">
+          <Button
+            aria-label={backLabel}
+            onPress={onBack}
+            className={`grid size-[44px] flex-none place-items-center rounded-xl border border-edge bg-surface text-ink data-hovered:bg-surface-2 ${FOCUS}`}
+          >
+            <BackIcon />
+          </Button>
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="m-0 flex-1 font-display text-[22px] leading-tight font-semibold outline-none"
+          >
+            {title}
+          </h1>
+        </div>
       </div>
-      <div className="flex flex-1 flex-col gap-4 px-4 pt-2 pb-6">
-        <Bubble>{bubble}</Bubble>
-        {children}
+      <div data-scroll-region className="relative min-h-0 flex-1 overflow-y-auto safe-bottom">
+        <div className="mx-auto flex max-w-md min-w-0 flex-col gap-4 px-4 pt-6 pb-6">
+          <Bubble>{bubble}</Bubble>
+          {children}
+        </div>
       </div>
     </>
   )

@@ -251,9 +251,9 @@ export function AccountSettings({
 
   if (wide) {
     return (
-      <div className="relative min-h-dvh px-6 pt-6 pb-10">
+      <div className="relative min-h-dvh safe-top safe-x safe-bottom">
         <Leaves />
-        <div className="mx-auto flex max-w-[70rem] flex-col gap-[18px]">
+        <div className="mx-auto flex max-w-[70rem] flex-col gap-[18px] px-6 pt-6 pb-10">
           <header className="flex flex-wrap items-center gap-3.5">
             <div className="flex items-center gap-2.5">
               <LogoJar className="size-10" />
@@ -289,38 +289,43 @@ export function AccountSettings({
   }
 
   return (
-    <div className="relative mx-auto flex min-h-dvh max-w-md flex-col">
+    // Phone: the bar stays put and the sections scroll in their own region.
+    <div className="relative flex h-dvh flex-col safe-x">
       <Leaves />
-      <header className="flex flex-none items-center gap-2.5 px-4 pt-3.5 pb-2">
-        <Button aria-label="Back to shelves" onPress={onClose} className={SQUARE_BUTTON}>
-          <BackIcon />
-        </Button>
-        <h1
-          ref={headingRef}
-          tabIndex={-1}
-          className="m-0 flex-1 font-display text-[22px] leading-tight font-semibold outline-none"
-        >
-          Account
-        </h1>
-      </header>
-      <main className="flex flex-1 flex-col gap-3.5 px-4 pt-1.5 pb-7">
-        {signIn}
-        {privacy}
-        {devices}
-        {data}
-        <Button
-          onPress={() => {
-            setSignOutProblem('')
-            signOut().catch((error: unknown) => setSignOutProblem(messageFor(error)))
-          }}
-          className={`${SECONDARY} h-[52px] w-full`}
-        >
-          Sign out
-        </Button>
-        <p aria-live="polite" className="m-0 text-sm font-semibold text-danger">
-          {signOutProblem}
-        </p>
-      </main>
+      <div className="flex-none safe-top">
+        <header className="mx-auto flex max-w-md items-center gap-2.5 px-4 pt-3.5 pb-2">
+          <Button aria-label="Back to shelves" onPress={onClose} className={SQUARE_BUTTON}>
+            <BackIcon />
+          </Button>
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="m-0 flex-1 font-display text-[22px] leading-tight font-semibold outline-none"
+          >
+            Account
+          </h1>
+        </header>
+      </div>
+      <div data-scroll-region className="relative min-h-0 flex-1 overflow-y-auto safe-bottom">
+        <main className="mx-auto flex max-w-md min-w-0 flex-col gap-3.5 px-4 pt-1.5 pb-7">
+          {signIn}
+          {privacy}
+          {devices}
+          {data}
+          <Button
+            onPress={() => {
+              setSignOutProblem('')
+              signOut().catch((error: unknown) => setSignOutProblem(messageFor(error)))
+            }}
+            className={`${SECONDARY} h-[52px] w-full`}
+          >
+            Sign out
+          </Button>
+          <p aria-live="polite" className="m-0 text-sm font-semibold text-danger">
+            {signOutProblem}
+          </p>
+        </main>
+      </div>
     </div>
   )
 }
@@ -330,7 +335,7 @@ export function PrivacySettings({ onBack }: { onBack: () => void }) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   useFocusOnMount(headingRef, true)
   return (
-    <div className="relative mx-auto flex min-h-dvh max-w-[70rem] flex-col">
+    <div className="relative mx-auto flex min-h-dvh max-w-[70rem] flex-col safe-top safe-x">
       <Leaves />
       <main className="flex flex-none items-center gap-2.5 px-4 pt-3.5 pb-2 md:px-6 md:pt-6">
         <Button aria-label="Back to Account" onPress={onBack} className={SQUARE_BUTTON}>

@@ -30,7 +30,7 @@ export const FOCUS_LABEL =
 /** For ListBox options, drawn inside the option so the popover doesn't clip it. */
 export const FOCUS_RING =
   'data-focus-visible:outline-2 data-focus-visible:outline-solid data-focus-visible:-outline-offset-2 data-focus-visible:outline-accent'
-export const INPUT = `min-h-[44px] w-full rounded-xl border border-edge bg-surface px-3 text-base text-ink data-invalid:border-danger ${FOCUS}`
+export const INPUT = `min-h-[44px] w-full rounded-xl border border-edge bg-surface px-3 text-[max(1rem,16px)] text-ink data-invalid:border-danger ${FOCUS}`
 export const BUTTON = `inline-flex min-h-[44px] items-center justify-center rounded-xl border px-4 font-semibold ${FOCUS}`
 export const SECONDARY = `${BUTTON} border-edge bg-surface text-ink hover:bg-surface-2`
 export const DANGER = `${BUTTON} border-danger bg-surface text-danger hover:bg-surface-2`

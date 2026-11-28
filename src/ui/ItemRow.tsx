@@ -31,11 +31,11 @@ export function ItemRow({ item, today, onChange, onOpen, eyebrow, showStatus }: 
   return (
     <li
       data-item-id={item.id}
-      className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3"
+      className="flex min-w-0 flex-col gap-2 rounded-2xl border border-line bg-surface p-3"
     >
       {eyebrow && <p className="text-xs font-semibold text-muted">{eyebrow}</p>}
-      <div className="flex items-center gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-w-0 flex-1 basis-24 flex-col gap-1">
           <Button
             aria-label={`Open ${item.name} to edit`}
             onPress={() => onOpen(item)}

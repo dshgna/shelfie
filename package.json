@@ -19,7 +19,8 @@
     "test:e2e": "playwright test",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "assets:generate": "capacitor-assets generate --ios --android --assetPath resources --iconBackgroundColor \"#eef4f1\" --iconBackgroundColorDark \"#0f1a1d\" --splashBackgroundColor \"#fff7e6\" --splashBackgroundColorDark \"#0f1a1d\""
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
@@ -35,6 +36,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^8.6.3",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.1",

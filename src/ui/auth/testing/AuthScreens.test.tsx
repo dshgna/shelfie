@@ -19,7 +19,7 @@ beforeEach(() => setWide(false))
 const field = (name: string) => screen.getByLabelText(name, { selector: 'input' })
 
 describe('Create account (phone)', () => {
-  it('shows the phone design: jar, wordmark, the two tabs, three pills and the terms', () => {
+  it('shows the phone design: jar, wordmark, the two tabs, two pills and the terms', () => {
     renderWithAuth(<AuthScreens />)
     expect(
       screen.getByRole('heading', { level: 1, name: 'Create your Shelfie account' }),
@@ -34,7 +34,8 @@ describe('Create account (phone)', () => {
     )
     expect(screen.getByRole('button', { name: 'Generate password' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Clear' })).toBeTruthy()
+    // Clear was removed from the phone design (owner, 28 Nov 2026).
+    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
     const terms = screen.getByRole('link', { name: /Terms/ })
     expect(terms.getAttribute('href')).toBe('/terms')
     expect(terms.getAttribute('target')).toBe('_blank')
@@ -59,17 +60,23 @@ describe('Create account (phone)', () => {
     expect(bottomLeft()?.getAttribute('class')).toMatch(/(^|\s)hidden(\s|$)/)
   })
 
-  it('Clear empties the password, then is off, and focus goes back to the field', async () => {
-    const { user } = renderWithAuth(<AuthScreens generate={() => GENERATED} />)
-    const clear = screen.getByRole('button', { name: 'Clear' })
-    expect(clear.hasAttribute('disabled')).toBe(true)
-    await user.click(screen.getByRole('button', { name: 'Generate password' }))
-    expect(clear.hasAttribute('disabled')).toBe(false)
-    await user.click(clear)
-    const password = field('Password') as HTMLInputElement
-    expect(password.value).toBe('')
-    expect(clear.hasAttribute('disabled')).toBe(true)
-    expect(document.activeElement).toBe(password)
+  it('centres the two pills, and Copied shows on its own line under them', async () => {
+    const writeClipboard = vi.fn(async () => {})
+    renderWithAuth(<AuthScreens generate={() => GENERATED} writeClipboard={writeClipboard} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Generate password' }))
+    const copy = screen.getByRole('button', { name: 'Copy' })
+    expect(copy.parentElement?.className).toMatch(/(^|\s)justify-center(\s|$)/)
+
+    vi.useFakeTimers()
+    fireEvent.click(copy)
+    await act(async () => {})
+    expect(writeClipboard).toHaveBeenCalledWith(GENERATED)
+    const status = screen.getByRole('status', { name: '' })
+    expect(status.textContent).toBe('Copied')
+    expect(status.className).toMatch(/(^|\s)basis-full(\s|$)/)
+    expect(status.className).toMatch(/(^|\s)text-center(\s|$)/)
+    act(() => vi.advanceTimersByTime(COPIED_FOR_MS))
+    expect(status.textContent).toBe('')
   })
 
   it('the Sign in tab switches to the sign-in form', async () => {

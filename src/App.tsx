@@ -75,9 +75,11 @@ export default function App() {
 
 function Loading() {
   return (
-    <p role="status" className="p-4">
-      Loading
-    </p>
+    <div className="safe-top safe-x">
+      <p role="status" className="p-4">
+        Loading
+      </p>
+    </div>
   )
 }
 

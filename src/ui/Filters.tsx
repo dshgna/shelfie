@@ -29,7 +29,7 @@ export interface FilterState {
 export const NO_FILTERS: FilterState = { show: 'all', place: 'all', brand: 'all', sort: 'name' }
 
 const PILL =
-  'inline-flex min-h-[44px] items-center gap-1 rounded-full border px-3.5 font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+  'inline-flex min-h-[44px] max-w-full items-center gap-1 rounded-full border px-3.5 py-1 text-left font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 const pill = (on: boolean) =>
   `${PILL} ${on ? 'border-ink bg-ink text-bg' : 'border-edge bg-surface text-muted hover:text-ink'}`
 

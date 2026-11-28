@@ -78,7 +78,7 @@ function RoutineSection({
             : `${routine.covered} of ${total} steps stocked. ${total - routine.covered} to go for the full Korean routine.`}
         </p>
       </div>
-      <ul className="grid gap-2.5 lg:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
         {routine.steps.flatMap((step) => {
           const items = visibleOf(step.items)
           if (items.length > 0) return items.map((item) => row(item, step.group))
@@ -140,7 +140,7 @@ function CategorySection({
       {category.shelves.map((shelf) => (
         <div key={shelf.group} className="flex flex-col gap-2">
           <h3 className="text-xs font-semibold text-muted">{shelf.group}</h3>
-          <ul className="grid gap-2.5 lg:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
             {shelf.items.map((item) => (
               <ItemRow
                 key={item.id}

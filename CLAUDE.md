@@ -64,6 +64,7 @@ npm run build        # tsc --noEmit, vite build (app to dist/app), then scripts/
 npm run preview      # scripts/serve-dist.mjs: all of dist/ on :4173 (/ and /app/) with the production headers
 npm run build:native # Capacitor web assets: vite build --mode native (base './', no PWA) into dist/native
 npm run ios:sync     # build:native, then cap sync ios
+npm run assets:generate  # iOS and Android icons and launch screens from resources/ (docs/development.md)
 ```
 
 Single tests:
@@ -112,6 +113,7 @@ Roadmap steps are in `docs/roadmap.md`; setup and the folder overview are in `do
 - Every change to domain logic comes with tests. Estimation rules (units bought minus whole replacement periods elapsed) must stay covered.
 - Items, users and households carry a `schemaVersion`, all set from the one shared `CURRENT_SCHEMA_VERSION` (`src/domain/item.ts`). Until the app is live, a model change is made in place: `schemaVersion` and the Dexie version stay at 1 and no migration is written. From launch, any model change bumps both and adds a migration.
 - Accessibility: keyboard operable, visible focus, 44px touch targets, works in light and dark, respects reduced motion.
+- Small screens: no sideways scroll from 320px, headers stay put and the middle scrolls in its own region, dialogs fit the window, safe-area padding on each screen (not `body`), inputs at least 16px. Rules in `docs/development.md` ("Small screens"); `e2e/small-screens.spec.ts` and `e2e/auth-fit.spec.ts` check them.
 - Keep user-facing copy plain and friendly; the mascot has moods (sleepy, party, worried, happy).
 
 ## Definition of done

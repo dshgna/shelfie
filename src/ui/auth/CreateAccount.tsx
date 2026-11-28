@@ -1,6 +1,6 @@
 // Create account: email, a new password (eye button, Generate password, Copy) and "Create account".
-// The "Create account" tab: on the phone entry page (PhoneEntry, with Clear beside Generate
-// password and Copy) and on the web card.
+// The "Create account" tab: on the phone entry page (PhoneEntry, with Generate password and Copy
+// centred under the field; no Clear since 28 Nov 2026) and on the web card (pills left-aligned).
 
 import { useRef, useState, type FormEvent } from 'react'
 import { Button, Form } from 'react-aria-components'
@@ -54,7 +54,6 @@ export function CreateAccount({
   }>({})
   const submit = useAuthSubmit()
   const emailRef = useRef<HTMLInputElement>(null)
-  const passwordRef = useRef<HTMLInputElement>(null)
   useFocusOnMount(emailRef, autoFocus)
 
   const onSubmit = (event: FormEvent) => {
@@ -103,7 +102,6 @@ export function CreateAccount({
           revealed={revealed}
           onRevealedChange={setRevealed}
           error={errors.password}
-          inputRef={passwordRef}
         />
         <PasswordTools
           value={password}
@@ -114,16 +112,7 @@ export function CreateAccount({
             setRevealed(true)
             setErrors((e) => ({ ...e, password: undefined }))
           }}
-          onClear={
-            wide
-              ? undefined
-              : () => {
-                  setPassword('')
-                  setErrors((e) => ({ ...e, password: undefined }))
-                  // The Clear button turns off, so focus goes back to the field.
-                  passwordRef.current?.focus()
-                }
-          }
+          centered={!wide}
         />
       </div>
       {wide && (

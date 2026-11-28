@@ -26,7 +26,7 @@ type Page = 'inventory' | 'shopping'
 
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 
-const PAGE_TAB = `-mb-px inline-flex min-h-[44px] cursor-default items-center gap-2 border-b-3 px-4 py-3 text-base font-semibold ${FOCUS}`
+const PAGE_TAB = `-mb-px inline-flex min-h-[44px] min-w-0 cursor-default items-center gap-2 border-b-3 px-4 py-3 text-base font-semibold ${FOCUS}`
 
 const SECTION_TAB = `inline-flex min-h-[44px] flex-none cursor-default items-center gap-1.5 rounded-full border px-4 font-display text-[15px] ${FOCUS}`
 
@@ -147,137 +147,150 @@ export function AppShell({ repository, householdId, onOpenAccount = () => {} }: 
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[70rem] flex-col gap-3.5 px-4 pt-3.5 pb-14 md:gap-5 md:px-8 md:pt-8">
+    // Small screens: the header (with the two main actions) stays put and the rest scrolls in its
+    // own region, so the page itself never scrolls. See "Small screens" in docs/development.md.
+    <div className="flex h-dvh flex-col safe-x">
       <Leaves />
-      <Header
-        query={query}
-        onQueryChange={setQuery}
-        onShopNow={() => setPage('shopping')}
-        onFill={() => setFillOpen(true)}
-        onOpenAccount={onOpenAccount}
-      />
-      <main className="flex flex-col gap-3.5 md:gap-5">
-        <StatsHeader
-          total={items.length}
-          restock={stats.restock}
-          expiring={stats.expiring}
-          attention={stats.attention}
-          onShow={show}
-        />
-        <Tabs selectedKey={page} onSelectionChange={(key: Key) => setPage(key as Page)}>
-          <TabList aria-label="Pages" className="flex gap-1 border-b border-line">
-            <Tab
-              id="inventory"
-              className={({ isSelected }) =>
-                `${PAGE_TAB} ${isSelected ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`
-              }
-            >
-              Inventory
-              <span className="text-xs font-medium">{items.length}</span>
-            </Tab>
-            <Tab
-              id="shopping"
-              className={({ isSelected }) =>
-                `${PAGE_TAB} ${isSelected ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`
-              }
-            >
-              Shopping
-              <span className="rounded-full bg-warn-bg px-2 py-0.5 text-[13px] text-warn">
-                {stats.restock}
-                <span className="sr-only"> items to buy</span>
-              </span>
-            </Tab>
-          </TabList>
-
-          <TabPanel id="inventory" className={`flex flex-col gap-3.5 pt-3.5 md:gap-4 ${FOCUS}`}>
-            <Tabs
-              selectedKey={section}
-              onSelectionChange={(key: Key) => setSection(key as SectionKey | 'all')}
-              className="flex flex-col gap-3.5"
-            >
-              <TabList
-                aria-label="Shelves"
-                className="-mr-4 flex [scrollbar-width:none] gap-2 overflow-x-auto p-0.5 pr-4 md:mr-0 md:flex-wrap md:pr-0.5"
+      <div className="flex-none safe-top">
+        <div className="mx-auto max-w-[70rem] px-4 pt-3.5 pb-3.5 md:px-8 md:pt-8 md:pb-5">
+          <Header
+            query={query}
+            onQueryChange={setQuery}
+            onShopNow={() => setPage('shopping')}
+            onFill={() => setFillOpen(true)}
+            onOpenAccount={onOpenAccount}
+          />
+        </div>
+      </div>
+      <div data-scroll-region className="relative min-h-0 flex-1 overflow-y-auto safe-bottom">
+        <main className="mx-auto flex max-w-[70rem] flex-col gap-3.5 px-4 pb-14 md:gap-5 md:px-8">
+          <StatsHeader
+            total={items.length}
+            restock={stats.restock}
+            expiring={stats.expiring}
+            attention={stats.attention}
+            onShow={show}
+          />
+          <Tabs selectedKey={page} onSelectionChange={(key: Key) => setPage(key as Page)}>
+            <TabList aria-label="Pages" className="flex flex-wrap gap-x-1 border-b border-line">
+              <Tab
+                id="inventory"
+                className={({ isSelected }) =>
+                  `${PAGE_TAB} ${isSelected ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`
+                }
               >
-                {[
-                  { key: 'all' as const, label: 'All', count: items.length },
-                  ...SECTIONS.map((s) => ({
-                    key: s.key,
-                    label: s.label,
-                    count: stats.sectionCounts.get(s.key) ?? 0,
-                  })),
-                ].map(({ key, label, count }) => (
-                  <Tab
-                    key={key}
-                    id={key}
-                    className={({ isSelected }) =>
-                      `${SECTION_TAB} ${
-                        isSelected
-                          ? 'border-2 border-sprout bg-eu-20 pl-3 font-semibold text-sprout-deep'
-                          : 'border-line bg-surface font-medium text-ink'
-                      }`
-                    }
-                  >
-                    {({ isSelected }) => (
-                      <>
-                        {isSelected && <Sprout />}
-                        {label}
-                        <span className="font-body text-xs font-semibold">{count}</span>
-                      </>
-                    )}
-                  </Tab>
+                Inventory
+                <span className="text-xs font-medium">{items.length}</span>
+              </Tab>
+              <Tab
+                id="shopping"
+                className={({ isSelected }) =>
+                  `${PAGE_TAB} ${isSelected ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`
+                }
+              >
+                Shopping
+                <span className="rounded-full bg-warn-bg px-2 py-0.5 text-[13px] text-warn">
+                  {stats.restock}
+                  <span className="sr-only"> items to buy</span>
+                </span>
+              </Tab>
+            </TabList>
+
+            <TabPanel id="inventory" className={`flex flex-col gap-3.5 pt-3.5 md:gap-4 ${FOCUS}`}>
+              <Tabs
+                selectedKey={section}
+                onSelectionChange={(key: Key) => setSection(key as SectionKey | 'all')}
+                className="flex flex-col gap-3.5"
+              >
+                <TabList
+                  aria-label="Shelves"
+                  className="-mr-4 flex [scrollbar-width:none] gap-2 overflow-x-auto p-0.5 pr-4 md:mr-0 md:flex-wrap md:pr-0.5"
+                >
+                  {[
+                    { key: 'all' as const, label: 'All', count: items.length },
+                    ...SECTIONS.map((s) => ({
+                      key: s.key,
+                      label: s.label,
+                      count: stats.sectionCounts.get(s.key) ?? 0,
+                    })),
+                  ].map(({ key, label, count }) => (
+                    <Tab
+                      key={key}
+                      id={key}
+                      className={({ isSelected }) =>
+                        `${SECTION_TAB} ${
+                          isSelected
+                            ? 'border-2 border-sprout bg-eu-20 pl-3 font-semibold text-sprout-deep'
+                            : 'border-line bg-surface font-medium text-ink'
+                        }`
+                      }
+                    >
+                      {({ isSelected }) => (
+                        <>
+                          {isSelected && <Sprout />}
+                          {label}
+                          <span className="font-body text-xs font-semibold">{count}</span>
+                        </>
+                      )}
+                    </Tab>
+                  ))}
+                </TabList>
+                <Filters
+                  filters={filters}
+                  onChange={setFilters}
+                  attention={stats.attention}
+                  places={places}
+                  brands={brands}
+                  panelOpen={panelOpen}
+                  onPanelOpenChange={setPanelOpen}
+                />
+                {['all', ...SECTIONS.map((s) => s.key)].map((key) => (
+                  <TabPanel key={key} id={key} className={FOCUS}>
+                    <Shelves
+                      categories={categories}
+                      empty={items.length === 0}
+                      today={today}
+                      onChange={changeQuantity}
+                      onOpen={(item) => setEditorTarget({ kind: 'edit', item })}
+                      routine={{
+                        routine,
+                        filtersActive,
+                        visible: key === 'all' || key === 'personal',
+                        onAddToStep: (group) =>
+                          setEditorTarget({
+                            kind: 'add',
+                            householdId,
+                            category: 'skincare',
+                            group,
+                          }),
+                      }}
+                    />
+                  </TabPanel>
                 ))}
-              </TabList>
-              <Filters
-                filters={filters}
-                onChange={setFilters}
-                attention={stats.attention}
-                places={places}
-                brands={brands}
-                panelOpen={panelOpen}
-                onPanelOpenChange={setPanelOpen}
+              </Tabs>
+            </TabPanel>
+            <TabPanel id="shopping" className={`pt-3.5 ${FOCUS}`}>
+              <ShoppingTab
+                items={items}
+                today={today}
+                state={shopping}
+                onBuyChange={(id, buy) =>
+                  setShopping((current) => ({ ...current, buy: { ...current.buy, [id]: buy } }))
+                }
+                onCheckedChange={(id, on) =>
+                  setShopping((current) => {
+                    const checked = new Set(current.checked)
+                    if (on) checked.add(id)
+                    else checked.delete(id)
+                    return { ...current, checked }
+                  })
+                }
+                onRestock={restock}
               />
-              {['all', ...SECTIONS.map((s) => s.key)].map((key) => (
-                <TabPanel key={key} id={key} className={FOCUS}>
-                  <Shelves
-                    categories={categories}
-                    empty={items.length === 0}
-                    today={today}
-                    onChange={changeQuantity}
-                    onOpen={(item) => setEditorTarget({ kind: 'edit', item })}
-                    routine={{
-                      routine,
-                      filtersActive,
-                      visible: key === 'all' || key === 'personal',
-                      onAddToStep: (group) =>
-                        setEditorTarget({ kind: 'add', householdId, category: 'skincare', group }),
-                    }}
-                  />
-                </TabPanel>
-              ))}
-            </Tabs>
-          </TabPanel>
-          <TabPanel id="shopping" className={`pt-3.5 ${FOCUS}`}>
-            <ShoppingTab
-              items={items}
-              today={today}
-              state={shopping}
-              onBuyChange={(id, buy) =>
-                setShopping((current) => ({ ...current, buy: { ...current.buy, [id]: buy } }))
-              }
-              onCheckedChange={(id, on) =>
-                setShopping((current) => {
-                  const checked = new Set(current.checked)
-                  if (on) checked.add(id)
-                  else checked.delete(id)
-                  return { ...current, checked }
-                })
-              }
-              onRestock={restock}
-            />
-          </TabPanel>
-        </Tabs>
-      </main>
+            </TabPanel>
+          </Tabs>
+        </main>
+      </div>
       {fillOpen && (
         <FillDialog
           repository={repository}

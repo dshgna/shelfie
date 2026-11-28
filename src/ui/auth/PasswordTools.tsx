@@ -1,15 +1,19 @@
-// "Generate password" and "Copy" (and, on the phone design, "Clear"): teal-outline pills under a
-// new-password field. They look 36px tall, but each button is 44px tall (the pill is drawn inside
-// it), so the touch area meets the 44px rule. Copy says "Copied" for 2 seconds, in a polite live
-// region. Copy and Clear are off while the field is empty.
+// "Generate password" and "Copy": two teal-outline pills under a new-password field. They look
+// 36px tall, but each button is 44px tall (the pill is drawn inside it), so the touch area meets
+// the 44px rule. Copy says "Copied" for 2 seconds, in a polite live region, and is off while the
+// field is empty. (The phone design's "Clear" pill was removed by the owner, 28 Nov 2026.)
+//
+// `centered`: the phone entry page's Create account tab centres the pills under the field, and
+// "Copied" then shows on its own line below them, so it never pushes the pills aside. Elsewhere
+// (the web card, Reset password, Account settings) the pills stay left-aligned.
 
 import { useEffect, useState } from 'react'
 import { Button } from 'react-aria-components'
 
 const PILL_BUTTON =
-  'group inline-flex min-h-[44px] items-center rounded-full outline-none data-disabled:opacity-50'
+  'group inline-flex min-h-[44px] max-w-full items-center rounded-full outline-none data-disabled:opacity-50'
 const PILL =
-  'inline-flex h-9 items-center rounded-full border border-accent bg-surface text-sm leading-none font-semibold whitespace-nowrap text-accent group-data-hovered:bg-surface-2 group-data-focus-visible:outline-2 group-data-focus-visible:outline-offset-2 group-data-focus-visible:outline-accent'
+  'inline-flex min-h-9 max-w-full items-center rounded-full border border-accent bg-surface py-1 text-left text-sm leading-tight font-semibold text-accent group-data-hovered:bg-surface-2 group-data-focus-visible:outline-2 group-data-focus-visible:outline-offset-2 group-data-focus-visible:outline-accent'
 
 const ICON = 'flex-none fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round]'
 
@@ -20,8 +24,8 @@ export interface PasswordToolsProps {
   onGenerate: () => void
   /** Writes text to the clipboard. The app passes navigator.clipboard.writeText. */
   writeClipboard?: (text: string) => Promise<void>
-  /** Shows "Clear", which empties the field (the phone design). */
-  onClear?: () => void
+  /** Centres the pills, with "Copied" on its own line under them (the phone entry page). */
+  centered?: boolean
 }
 
 const browserClipboard = (text: string) => navigator.clipboard.writeText(text)
@@ -30,10 +34,9 @@ export function PasswordTools({
   value,
   onGenerate,
   writeClipboard = browserClipboard,
-  onClear,
+  centered = false,
 }: PasswordToolsProps) {
-  // Three pills fit a phone's width with the design's tighter padding.
-  const pill = `${PILL} ${onClear ? 'gap-1 px-2.5' : 'gap-1.5 px-3.5'}`
+  const pill = `${PILL} gap-1.5 px-3.5`
   const [note, setNote] = useState('')
 
   useEffect(() => {
@@ -52,7 +55,7 @@ export function PasswordTools({
   }
 
   return (
-    <span className={`flex flex-wrap items-center ${onClear ? 'gap-x-1.5' : 'gap-x-2'}`}>
+    <span className={`flex flex-wrap items-center gap-x-2 ${centered ? 'justify-center' : ''}`}>
       <Button className={PILL_BUTTON} onPress={onGenerate}>
         <span className={pill}>
           <svg
@@ -83,23 +86,11 @@ export function PasswordTools({
           Copy
         </span>
       </Button>
-      {onClear && (
-        <Button className={PILL_BUTTON} onPress={onClear} isDisabled={value === ''}>
-          <span className={pill}>
-            <svg
-              viewBox="0 0 24 24"
-              width="15"
-              height="15"
-              aria-hidden="true"
-              className={`${ICON} [stroke-width:2.2]`}
-            >
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-            Clear
-          </span>
-        </Button>
-      )}
-      <span role="status" className="text-sm font-semibold text-sprout-deep">
+      {/* Empty, it takes no height (a flex item with no content), so nothing moves until Copied. */}
+      <span
+        role="status"
+        className={`text-sm font-semibold text-sprout-deep ${centered ? 'basis-full text-center' : ''}`}
+      >
         {note}
       </span>
     </span>

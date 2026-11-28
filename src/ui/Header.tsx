@@ -64,7 +64,7 @@ export function Header({ query, onQueryChange, onShopNow, onFill, onOpenAccount 
       <SearchField
         value={query}
         onChange={onQueryChange}
-        className="flex h-[44px] w-full items-center gap-2 rounded-xl border border-edge bg-surface px-3 text-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent md:w-[300px]"
+        className="flex min-h-[44px] w-full items-center gap-2 rounded-xl border border-edge bg-surface px-3 text-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent md:w-[300px]"
       >
         <Label className="sr-only">Search</Label>
         <svg
@@ -79,7 +79,7 @@ export function Header({ query, onQueryChange, onShopNow, onFill, onOpenAccount 
         </svg>
         <Input
           placeholder="Search items, shelves or notes"
-          className="-my-px min-w-0 flex-1 self-stretch bg-transparent text-base text-ink outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+          className="-my-px min-w-0 flex-1 self-stretch bg-transparent text-[max(1rem,16px)] text-ink outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
         />
       </SearchField>
       <MainActions onFill={onFill} onShopNow={onShopNow} />

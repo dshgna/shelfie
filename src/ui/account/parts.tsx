@@ -10,8 +10,11 @@ export const ACCENT_BUTTON = `inline-flex min-h-[44px] items-center justify-cent
 
 export const DANGER_OUTLINE = `inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-danger bg-transparent px-4 text-base font-semibold text-danger data-disabled:opacity-60 data-hovered:bg-surface-2 ${FOCUS}`
 
-const OVERLAY = 'fixed inset-0 z-30 grid place-items-center overflow-y-auto bg-bg/80 p-4'
-const PANEL = 'w-full max-w-sm rounded-3xl border border-line bg-surface p-5 md:p-6'
+// Never taller than the window (inside the notch and home bar): a long confirm scrolls inside.
+const OVERLAY =
+  'fixed inset-0 z-30 flex items-center justify-center bg-bg/80 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]'
+const PANEL =
+  'max-h-full w-full max-w-sm min-w-0 overflow-y-auto rounded-3xl border border-line bg-surface p-5 md:p-6'
 
 const ICON =
   'fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:2]'

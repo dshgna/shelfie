@@ -5,7 +5,7 @@ export const FOCUS =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 
 /** 48px fields with the --edge border, as on the design. */
-export const AUTH_INPUT = `h-12 w-full min-w-0 rounded-xl border border-edge bg-surface px-3.5 text-base text-ink data-invalid:border-danger ${FOCUS}`
+export const AUTH_INPUT = `min-h-12 w-full min-w-0 rounded-xl border border-edge bg-surface px-3.5 text-[max(1rem,16px)] text-ink data-invalid:border-danger ${FOCUS}`
 
 export const LABEL = 'text-sm leading-none font-semibold text-ink'
 

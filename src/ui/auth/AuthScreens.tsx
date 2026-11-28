@@ -156,7 +156,7 @@ export function AuthScreens({
   // The phone entry page (Create account and Sign in) has leaves in both corners.
   const entry = view === 'create' || view === 'signIn'
   return (
-    <AuthLayout wide={wide} leaves={entry ? 'both' : 'default'}>
+    <AuthLayout wide={wide} leaves={entry ? 'both' : 'default'} scroll={entry ? 'page' : 'regions'}>
       {content}
     </AuthLayout>
   )

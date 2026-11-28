@@ -22,6 +22,21 @@ The original prototype is not in the repo. Download the latest prototype HTML fr
 
 statichost.eu builds the site from `statichost.yml` (`npm ci && npm run build`). Vite reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` at build time and writes them into the app's bundle, so both must be set in statichost's build environment, with the production Supabase project's values (the project URL and its anon key; never a service-role key). Without them the app shows "Shelfie can't start right now" and the browser console names the missing variable. Never put either value in the repo; `.env.example` only lists the names. After changing them, deploy again: a running app keeps the values it was built with.
 
+## Icons and splash
+
+- Sources: `design/assets/mascot/shelfie-icon.png` and `.svg` (never edited). `resources/` holds the copies `@capacitor/assets` reads: `icon-only.png` (the 1024 icon, opaque), `icon-foreground.png` (the jar on transparent, inside the central 66%), `icon-background.png` (light `--bg`), and `splash.png` / `splash-dark.png` (2732px, the jar at 25% on `--cream` / dark `--bg`).
+- `npm run assets:generate` writes the iOS and Android icons and launch screens into `ios/` and `android/` (never `public/`, which holds the web icons).
+- When the icon changes, regenerate `resources/` from the new source, run `npm run assets:generate`, check `git diff` (the tool reformats `AndroidManifest.xml`; restore it if that is all), and commit the generated files.
+
+## Small screens
+
+- No screen scrolls sideways from 320px wide: `min-w-0` on flex and grid children, `grid-cols-1` instead of an implicit auto column, `break-words` on long text and email addresses, no fixed width over 320px, rows that wrap.
+- A screen with a header or bar is a column of exactly the window's height (`h-dvh`): the header stays put and the middle region (`min-h-0 flex-1 overflow-y-auto relative`, marked `data-scroll-region`) scrolls. The entry page (Create account, Sign in) instead sizes itself to fit with `clamp()` and `dvh` and scrolls the page when it can't.
+- Dialogs are at most the window's height, scroll their body and keep their buttons in view (a footer, or `sticky bottom-0` in Fill my shelves).
+- Padding for the notch and home bar comes from the `safe-top`, `safe-bottom` and `safe-x` utilities in `src/styles.css`, on each screen (not on `body`). The viewport meta has `viewport-fit=cover` and `interactive-widget=resizes-content`, so the keyboard shrinks `dvh` and the focused field scrolls into view.
+- Never `overflow: hidden` on `html` or `body`. Keep 44px targets and visible focus. Sizes in rem follow the browser's text size (the root is 93.75%, never px), and inputs are at least 16px (`text-[max(1rem,16px)]`) so iOS doesn't zoom.
+- `e2e/small-screens.spec.ts` checks every screen at 320x568 and 390x844 and with 200% text; `e2e/auth-fit.spec.ts` checks the entry page's fit.
+
 ## Layout
 
 ```

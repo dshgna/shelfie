@@ -55,3 +55,6 @@ supabase/signing_keys.json
 *.log
 .idea/
 Thumbs.db
+
+# Screenshots taken to check a change by eye; never committed.
+e2e/screenshots/

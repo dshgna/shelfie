@@ -29,3 +29,16 @@ test('a build without the Supabase settings shows the plain unavailable screen',
   const shown = await page.locator('body').innerText()
   expect(shown).not.toMatch(/VITE_|supabase/i)
 })
+
+test('the unavailable screen fits a small phone with no sideways scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/app/')
+  const heading = page.getByRole('heading', { level: 1 })
+  await expect(heading).toBeVisible()
+  const sideways = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
+  expect(sideways).toBe(0)
+  const box = await heading.boundingBox()
+  expect(box && box.y >= 0 && box.y + box.height <= 568).toBe(true)
+})
