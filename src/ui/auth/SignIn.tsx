@@ -13,7 +13,7 @@ import { useAuth } from '../../auth/useAuth'
 import { CardTitle, FormProblem, useFocusOnMount } from './AuthLayout'
 import { EmailField, KeepSignedIn } from './fields'
 import { PasswordField } from './PasswordField'
-import { ICON, INLINE_LINK, PILL, PILL_BUTTON, PRIMARY, TEXT_LINK } from './styles'
+import { ICON, INLINE_LINK, PHONE_FORM_GAP, PILL, PILL_BUTTON, PRIMARY, TEXT_LINK } from './styles'
 import { useAuthSubmit } from './useAuthSubmit'
 import { currentPasswordError, emailError, summaryOf } from './validation'
 
@@ -75,7 +75,11 @@ export function SignIn({
   )
 
   const form = (
-    <Form onSubmit={onSubmit} validationBehavior="aria" className="flex flex-col gap-4">
+    <Form
+      onSubmit={onSubmit}
+      validationBehavior="aria"
+      className={`flex flex-col ${wide ? 'gap-4' : PHONE_FORM_GAP}`}
+    >
       <FormProblem message={submit.problem} problemRef={submit.problemRef} />
       <EmailField
         value={email}

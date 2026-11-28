@@ -31,11 +31,11 @@ statichost.eu builds the site from `statichost.yml` (`npm ci && npm run build`).
 ## Small screens
 
 - No screen scrolls sideways from 320px wide: `min-w-0` on flex and grid children, `grid-cols-1` instead of an implicit auto column, `break-words` on long text and email addresses, no fixed width over 320px, rows that wrap.
-- A screen with a header or bar is a column of exactly the window's height (`h-dvh`): the header stays put and the middle region (`min-h-0 flex-1 overflow-y-auto relative`, marked `data-scroll-region`) scrolls. The entry page (Create account, Sign in) instead sizes itself to fit with `clamp()` and `dvh` and scrolls the page when it can't.
+- A screen with a header or bar is a column of exactly the window's height (`h-dvh`): the header stays put and the middle region (`min-h-0 flex-1 overflow-y-auto relative`, marked `data-scroll-region`) scrolls. The entry page (Create account, Sign in) has one owner for its height: the shell is exactly `h-dvh` (`100vh` where `dvh` isn't supported) with the `safe-top` and `safe-bottom` padding inside it, and it defines `--fit-h` (the window minus both insets); every `clamp()` on the page (padding, gaps, the jar, the wordmark, the phone form's gaps) sizes from `--fit-h`, never from `dvh` alone, so the insets are never counted twice. It cannot scroll sideways or bounce (`overflow-x: clip`, `overscroll-behavior: none` on that shell only), and the page scrolls only when the content can't fit (very large text, the keyboard open).
 - Dialogs are at most the window's height, scroll their body and keep their buttons in view (a footer, or `sticky bottom-0` in Fill my shelves).
 - Padding for the notch and home bar comes from the `safe-top`, `safe-bottom` and `safe-x` utilities in `src/styles.css`, on each screen (not on `body`). The viewport meta has `viewport-fit=cover` and `interactive-widget=resizes-content`, so the keyboard shrinks `dvh` and the focused field scrolls into view.
 - Never `overflow: hidden` on `html` or `body`. Keep 44px targets and visible focus. Sizes in rem follow the browser's text size (the root is 93.75%, never px), and inputs are at least 16px (`text-[max(1rem,16px)]`) so iOS doesn't zoom.
-- `e2e/small-screens.spec.ts` checks every screen at 320x568 and 390x844 and with 200% text; `e2e/auth-fit.spec.ts` checks the entry page's fit.
+- `e2e/small-screens.spec.ts` checks every screen at 320x568 and 390x844 and with 200% text; `e2e/auth-fit.spec.ts` checks the entry page's fit. `e2e/native-fit.spec.ts` checks Create account and Sign in with a phone's insets (47px notch, 34px home bar, set with Chromium's `Emulation.setSafeAreaInsetsOverride`) against the web build and the native build (the `native` project, served from `dist-e2e-native`).
 
 ## Layout
 

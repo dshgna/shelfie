@@ -11,7 +11,7 @@ import { CardTitle, FormProblem, LockIcon, useFocusOnMount } from './AuthLayout'
 import { EmailField } from './fields'
 import { PasswordField } from './PasswordField'
 import { PasswordTools } from './PasswordTools'
-import { INLINE_LINK, PRIMARY } from './styles'
+import { INLINE_LINK, PHONE_FORM_GAP, PRIMARY } from './styles'
 import { useAuthSubmit } from './useAuthSubmit'
 import { emailError, newPasswordError, summaryOf } from './validation'
 
@@ -72,7 +72,11 @@ export function CreateAccount({
   }
 
   const form = (
-    <Form onSubmit={onSubmit} validationBehavior="aria" className="flex flex-col gap-4">
+    <Form
+      onSubmit={onSubmit}
+      validationBehavior="aria"
+      className={`flex flex-col ${wide ? 'gap-4' : PHONE_FORM_GAP}`}
+    >
       <FormProblem message={submit.problem} problemRef={submit.problemRef} />
       <EmailField
         value={email}

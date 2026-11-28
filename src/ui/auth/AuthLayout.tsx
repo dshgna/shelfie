@@ -130,6 +130,17 @@ function BrandPanel() {
   )
 }
 
+/**
+ * The phone entry page's shell (Create account, Sign in), the one element that owns its height
+ * (owner, 28 Nov 2026): a column of exactly the window's height (100vh where dvh isn't
+ * supported), with the notch and home bar padding inside it, so nothing adds the insets a second
+ * time. --fit-h is the height left between them, and PhoneEntry sizes everything from it. It
+ * cannot bounce or drift sideways; content taller than the window (very large text, the keyboard
+ * open) overflows it and the page scrolls normally.
+ */
+const ENTRY_SHELL =
+  'h-dvh supports-[not(height:100dvh)]:h-screen safe-top safe-bottom overflow-x-clip overscroll-none [--fit-h:calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] supports-[not(height:100dvh)]:[--fit-h:calc(100vh-env(safe-area-inset-top)-env(safe-area-inset-bottom))]'
+
 export function AuthLayout({
   wide,
   leaves = 'default',
@@ -161,7 +172,7 @@ export function AuthLayout({
     )
   }
   return (
-    <div className={`relative flex flex-col safe-x ${scroll === 'page' ? 'min-h-dvh' : 'h-dvh'}`}>
+    <div className={`relative flex flex-col safe-x ${scroll === 'page' ? ENTRY_SHELL : 'h-dvh'}`}>
       <Leaves corners={leaves} />
       <main className="flex min-h-0 flex-1 flex-col">{children}</main>
     </div>
@@ -173,23 +184,23 @@ export function AuthLayout({
  * the happy jar and the Shelfie wordmark centred, a visually hidden page heading, and the two tabs
  * and their form. (The design's footer line was dropped by the owner, 28 Nov 2026.)
  *
- * Fitting the window, CSS only (owner, 28 Nov 2026): centred vertically when there is room. As the
- * window gets shorter the top padding goes first (full 6rem at about 850px tall, gone by 700px),
- * then the jar and the wordmark shrink smoothly (full size down to 680px tall; about 90px and
- * 32px at 568px; never below 56px and 28px). The form never shrinks. When it still can't fit
- * (landscape, very large text, the keyboard open) the page scrolls normally.
+ * Fitting the window, CSS only (owner, 28 Nov 2026), sized from --fit-h: the height left between
+ * the notch and the home bar (ENTRY_SHELL). Centred vertically when there is room. As it gets
+ * shorter the top padding goes first, the gaps tighten (here and in the form), then the jar
+ * shrinks smoothly to 56px, and the wordmark a little to 28px. Inputs and buttons never shrink.
+ * When it still can't fit (landscape, very large text, the keyboard open) the page scrolls.
  */
 export function PhoneEntry({ heading, children }: { heading: string; children: ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col justify-center safe-top safe-bottom">
-      <div className="flex w-full flex-col items-center gap-[clamp(0.5rem,2dvh,1.25rem)] px-6 pt-[clamp(0.5rem,calc((100dvh-700px)*0.6),6rem)] pb-[clamp(0.5rem,calc(10dvh-54px),30px)]">
+    <div className="flex min-h-0 flex-1 flex-col justify-center">
+      <div className="flex w-full min-w-0 flex-col items-center gap-[clamp(0.375rem,calc(var(--fit-h)*0.022),1.25rem)] px-6 pt-[clamp(0.25rem,calc((var(--fit-h)-640px)*0.6),6rem)] pb-[clamp(0.25rem,calc(var(--fit-h)*0.1-54px),30px)]">
         <Mascot
           mood="happy"
           gauge={80}
           onLedge
-          className="w-[clamp(56px,calc(30dvh-80px),124px)] flex-none"
+          className="w-[clamp(56px,calc(var(--fit-h)*0.3-80px),124px)] flex-none"
         />
-        <p className="m-0 font-display text-[clamp(28px,calc(14dvh-47px),48px)] leading-none font-semibold tracking-tight text-ink">
+        <p className="m-0 font-display text-[clamp(28px,calc(var(--fit-h)*0.063),48px)] leading-none font-semibold tracking-tight text-ink">
           Shelfie
         </p>
         <h1 className="sr-only">{heading}</h1>

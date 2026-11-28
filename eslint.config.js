@@ -100,6 +100,7 @@ export default tseslint.config(
     ignores: [
       'dist',
       'dist-e2e-unconfigured',
+      'dist-e2e-native',
       'dev-dist',
       'coverage',
       'prototype',

@@ -30,6 +30,9 @@ export interface AuthScreensProps {
   generate?: () => string
 }
 
+/** On the phone entry page the gaps tighten on short screens (--fit-h, AuthLayout's ENTRY_SHELL). */
+const PHONE_TABS_GAP = 'gap-[clamp(0.5rem,calc(var(--fit-h)*0.024),18px)]'
+
 const TAB =
   'flex min-h-[44px] flex-1 cursor-default items-center justify-center rounded-[10px] px-2.5 text-[15px] leading-none'
 
@@ -86,7 +89,7 @@ export function AuthScreens({
       <Tabs
         selectedKey={view}
         onSelectionChange={(key: Key) => setScreen({ view: key as AuthView, focus: false })}
-        className="flex flex-col gap-[18px]"
+        className={`flex flex-col ${wide ? 'gap-[18px]' : PHONE_TABS_GAP}`}
       >
         <TabList aria-label="Account" className="flex gap-0.5 rounded-[13px] bg-ink/6 p-[3px]">
           {(

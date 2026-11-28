@@ -1,5 +1,6 @@
 dist
 dist-e2e-unconfigured
+dist-e2e-native
 dev-dist
 coverage
 playwright-report

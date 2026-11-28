@@ -35,3 +35,9 @@ export const PILL =
 /** A pill's 15px line icon (add its stroke width). */
 export const ICON =
   'flex-none fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round]'
+
+/**
+ * The phone entry page's form spacing: 15px, tightening to 8px on short screens. It reads --fit-h,
+ * which only the phone entry page's shell defines (AuthLayout's ENTRY_SHELL).
+ */
+export const PHONE_FORM_GAP = 'gap-[clamp(0.5rem,calc(var(--fit-h)*0.02),1rem)]'
