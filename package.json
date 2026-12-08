@@ -20,7 +20,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "assets:generate": "capacitor-assets generate --ios --android --assetPath resources --iconBackgroundColor \"#eef4f1\" --iconBackgroundColorDark \"#0f1a1d\" --splashBackgroundColor \"#fff7e6\" --splashBackgroundColorDark \"#0f1a1d\""
+    "assets:generate": "capacitor-assets generate --ios --android --assetPath resources --iconBackgroundColor \"#eef4f1\" --iconBackgroundColorDark \"#0f1a1d\" --splashBackgroundColor \"#fff7e6\" --splashBackgroundColorDark \"#0f1a1d\" && node scripts/ios-launch-screen.mjs"
   },
   "dependencies": {
     "@capacitor-mlkit/barcode-scanning": "^8.2.2",
