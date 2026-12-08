@@ -16,6 +16,21 @@ const APP_VERSION = (
 export const NATIVE_MODE = 'native'
 export const NATIVE_OUT_DIR = 'dist/native'
 
+// The big libraries each get their own file, so a release that changes only the app's own code
+// leaves them cached (the total size is the same). Earlier groups win when a module matches two.
+const codeSplitting = {
+  groups: [
+    { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+    {
+      name: 'react-aria',
+      test: /[\\/]node_modules[\\/](react-aria|react-aria-components|react-stately|@react-aria|@react-stately|@react-types|@internationalized|@swc)[\\/]/,
+    },
+    // Not named "supabase": e2e/auth.spec.ts fails if any cached URL contains that word.
+    { name: 'server-client', test: /[\\/]node_modules[\\/]@supabase[\\/]/ },
+    { name: 'dexie', test: /[\\/]node_modules[\\/]dexie[\\/]/ },
+  ],
+}
+
 // Two builds from the same code:
 // - web (default): one statichost.eu site for now, the landing page at / (site/, copied by
 //   scripts/build-site.mjs) and the app at /app/. The app builds into dist/app, so emptying the
@@ -30,9 +45,12 @@ export default defineConfig(({ mode }) => {
   return {
     base: native ? './' : APP_BASE,
     define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
-    build: native
-      ? { outDir: NATIVE_OUT_DIR, emptyOutDir: true }
-      : { outDir: 'dist/app', emptyOutDir: true },
+    build: {
+      ...(native
+        ? { outDir: NATIVE_OUT_DIR, emptyOutDir: true }
+        : { outDir: 'dist/app', emptyOutDir: true }),
+      rolldownOptions: { output: { codeSplitting } },
+    },
     plugins: [
       react(),
       tailwindcss(),
