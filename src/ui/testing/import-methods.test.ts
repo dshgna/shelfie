@@ -4,6 +4,8 @@ import {
   builtInMethods,
   methodOverrides,
   methodsFor,
+  runOrder,
+  selectedSummary,
   type ImportMethod,
   type WiredMethodId,
 } from '../fill/import-methods'
@@ -95,5 +97,25 @@ describe('example shelves', () => {
     expect(first.every((item) => item.householdId === 'household-a')).toBe(true)
     await seedExamplesForE2e(repo, 'household-a', '2026-11-28', 'e2e', '')
     expect(await repo.list('household-a')).toHaveLength(first.length)
+  })
+})
+
+describe('the web Choose a method', () => {
+  it('says what is ticked, and that several run one after another', () => {
+    expect(selectedSummary([])).toEqual({ count: 'Nothing selected yet.', rest: '' })
+    expect(selectedSummary(['Paste or upload orders'])).toEqual({
+      count: '1 selected:',
+      rest: 'Paste or upload orders.',
+    })
+    expect(selectedSummary(['Paste or upload orders', 'Add each item'])).toEqual({
+      count: '2 selected:',
+      rest: "Paste or upload orders, Add each item. You'll do them one after another.",
+    })
+  })
+
+  it('runs the ticked methods in the grid order, with Add each item last', () => {
+    expect(runOrder(new Set(['add', 'store', 'paste']))).toEqual(['paste', 'store', 'add'])
+    expect(runOrder(new Set(['add']))).toEqual(['add'])
+    expect(runOrder(new Set())).toEqual([])
   })
 })

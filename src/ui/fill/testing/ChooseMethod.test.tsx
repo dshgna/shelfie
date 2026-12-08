@@ -56,20 +56,36 @@ describe('Choose a method', () => {
     expect(dialog.textContent).not.toMatch(/coming soon|claude/i)
   })
 
-  it('on the web: five method buttons, and Scan as a phone-only card (not a button), last', () => {
+  it('on the web: tick boxes, Planned ones disabled, and Scan a dashed card (not a tick box), last', () => {
     setWide(true)
-    const { cards, dialog } = open(new Set<WiredMethodId>(['scan']))
-    expect(cards).toHaveLength(5)
-    expect(cards.map((card) => nameOf(card))).not.toContain('Scan receipts and barcodes, Planned')
+    const { dialog } = open(new Set<WiredMethodId>(['scan']))
+    expect(within(dialog).getByText('Select all that apply.')).toBeTruthy()
+    const group = within(dialog).getByRole('group', { name: 'Ways to fill your shelves' })
+    const boxes = within(group).getAllByRole('checkbox')
+    expect(boxes.map((box) => box.getAttribute('aria-label'))).toEqual([
+      'Paste or upload orders, Planned',
+      'Upload screenshots, Planned',
+      'Add each item, Planned',
+      'Connect email, Planned',
+      'Connect to a store, Planned',
+    ])
+    for (const box of boxes) expect((box as HTMLInputElement).disabled).toBe(true)
     const scan = dialog.querySelector('[data-phone-only]')
     expect(scan?.tagName).toBe('DIV')
-    expect(scan?.querySelector('button')).toBeNull()
+    expect(scan?.querySelector('input, button')).toBeNull()
     expect(scan?.textContent).toContain('Scan receipts and barcodes')
     expect(scan?.textContent).toContain('In the Shelfie phone app.')
     expect(scan?.textContent).toContain('Planned')
+    expect(group.lastElementChild).toBe(scan)
+    expect(within(dialog).getByText('Nothing selected yet.')).toBeTruthy()
+    expect(
+      (within(dialog).getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled,
+    ).toBe(true)
+    expect(dialog.textContent).not.toMatch(/coming soon|claude/i)
   })
 
-  it('pressing a Planned card does nothing', async () => {
+  it('pressing a Planned card does nothing (phone)', async () => {
+    setWide(false)
     const user = userEvent.setup()
     const { cards, onAddEach, onClose, dialog } = open()
     for (const card of cards) await user.click(card)
@@ -78,7 +94,8 @@ describe('Choose a method', () => {
     expect(within(dialog).getByText('How do you want to fill your shelves?')).toBeTruthy()
   })
 
-  it('a method switched on is pressable: Add each item calls its handler, Paste opens Orders', async () => {
+  it('a method switched on is pressable on the phone: Add each item calls its handler, Paste opens Orders', async () => {
+    setWide(false)
     const user = userEvent.setup()
     const { onAddEach, dialog } = open(new Set<WiredMethodId>(['paste', 'add']))
     const add = within(dialog).getByRole('button', { name: 'Add each item' })

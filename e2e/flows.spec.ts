@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './guard'
 import { FAKE_SUPABASE_ORIGIN, openSignedIn, setStock, showPage } from './fake-supabase'
+import { openPaste, ordersBox } from './fill-helpers'
 
 // The main flows end to end, on the app's invented example items and the mock order reader's
 // invented rows. Every test here fails on a request to another origin or a CSP violation (guard.ts).
@@ -26,8 +27,8 @@ async function openReview(page: Page): Promise<Locator> {
   await openSignedIn(page, WITH_METHODS)
   await page.getByRole('button', { name: 'Fill my shelves' }).click()
   const dialog = page.getByRole('dialog', { name: 'Fill my shelves' })
-  await dialog.getByRole('button', { name: 'Paste or upload orders' }).click()
-  await dialog.getByRole('textbox', { name: 'Order text' }).fill('Invented order: 2 things')
+  await openPaste(page, dialog)
+  await ordersBox(page, dialog).fill('Invented order: 2 things')
   await dialog.getByRole('button', { name: 'Read my orders' }).click()
   await expect(dialog.getByRole('heading', { name: 'Review 5 Items' })).toBeVisible()
   // Review opens on the rows to check; these tests use every row.
@@ -35,7 +36,9 @@ async function openReview(page: Page): Promise<Locator> {
   return dialog
 }
 
-test('adds a new item through the item editor', async ({ page }) => {
+test('adds a new item through the item editor', async ({ page, isMobile }) => {
+  // The phone's Add each item opens the item editor; the web's has its own screen (fill.spec.ts).
+  test.skip(!isMobile, 'phone layout only')
   await openSignedIn(page, WITH_METHODS)
   await page.getByRole('button', { name: 'Fill my shelves' }).click()
   const fill = page.getByRole('dialog', { name: 'Fill my shelves' })

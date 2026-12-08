@@ -7,9 +7,11 @@ import {
   accountMenuButton,
   fakeSupabase,
 } from './fake-supabase'
+import { addOneItem } from './fill-helpers'
 
 // First run (owner, 28 Nov 2026): real accounts start with empty shelves, and empty shelves open
-// Fill my shelves first, on Choose a method, where every method is Planned and greyed out.
+// Fill my shelves first, on Choose a method, where every method is Planned and greyed out (tick
+// boxes that can't be ticked on the web, from 768px).
 // `?empty` stops the e2e build from putting its example items in (src/ui/seed.ts). Each test has
 // a fresh browser context, so IndexedDB starts empty. Invented addresses only.
 
@@ -92,15 +94,26 @@ for (const [width, height] of [
       page,
     }) => {
       await startNewAccount(page)
-      const methods = cards(page)
-      // Six on the phone; on the web Scan is a phone-only card, not a button.
-      await expect(methods).toHaveCount(width < 1024 ? 6 : 5)
-      for (const card of await methods.all()) {
-        await expect(card).toHaveAttribute('aria-disabled', 'true')
-        await expect(card).toHaveAccessibleName(/, Planned$/)
-        // aria-disabled: Playwright waits for it to be enabled, so press it anyway.
-        await card.click({ force: true })
-        await expect(dialogOf(page).getByText(QUESTION)).toBeVisible()
+      if (width < 768) {
+        const methods = cards(page)
+        await expect(methods).toHaveCount(6)
+        for (const card of await methods.all()) {
+          await expect(card).toHaveAttribute('aria-disabled', 'true')
+          await expect(card).toHaveAccessibleName(/, Planned$/)
+          // aria-disabled: Playwright waits for it to be enabled, so press it anyway.
+          await card.click({ force: true })
+          await expect(dialogOf(page).getByText(QUESTION)).toBeVisible()
+        }
+      } else {
+        // The web: tick boxes, all disabled, and Scan as a phone-only card. Continue stays off.
+        const boxes = dialogOf(page).getByRole('checkbox')
+        await expect(boxes).toHaveCount(5)
+        for (const box of await boxes.all()) {
+          await expect(box).toBeDisabled()
+          await expect(box).toHaveAccessibleName(/, Planned$/)
+        }
+        await expect(dialogOf(page).locator('[data-phone-only]')).toContainText('Planned')
+        await expect(dialogOf(page).getByRole('button', { name: 'Continue' })).toBeDisabled()
       }
       await expect(page.getByRole('dialog', { name: 'Add Item' })).toHaveCount(0)
     })
@@ -123,13 +136,7 @@ test('with Add each item switched on, a saved item persists and the shelves open
   page,
 }) => {
   const dialog = await startNewAccount(page, '/app/?empty&methods=add')
-  await dialog.getByRole('button', { name: 'Add each item' }).click()
-  const editor = page.getByRole('dialog', { name: 'Add Item' })
-  await editor.getByRole('textbox', { name: 'Name' }).fill('Bamboo Toothbrush')
-  await editor.getByRole('textbox', { name: 'Count' }).fill('2')
-  await editor.getByRole('button', { name: /Shelf/ }).click()
-  await page.getByRole('option', { name: 'Dental' }).click()
-  await editor.getByRole('button', { name: 'Save item' }).click()
+  await addOneItem(page, dialog, { name: 'Bamboo Toothbrush', count: 2, shelf: 'Dental' })
   await expect(page.getByRole('button', { name: 'Open Bamboo Toothbrush to edit' })).toBeVisible()
 
   await page.reload()
@@ -142,13 +149,7 @@ test('a second account in the same browser starts empty and sees Fill my shelves
 }) => {
   const dialog = await startNewAccount(page, '/app/?empty&methods=add')
   // The first account adds an item, so its shelves are not empty.
-  await dialog.getByRole('button', { name: 'Add each item' }).click()
-  const editor = page.getByRole('dialog', { name: 'Add Item' })
-  await editor.getByRole('textbox', { name: 'Name' }).fill('Bamboo Toothbrush')
-  await editor.getByRole('textbox', { name: 'Count' }).fill('2')
-  await editor.getByRole('button', { name: /Shelf/ }).click()
-  await page.getByRole('option', { name: 'Dental' }).click()
-  await editor.getByRole('button', { name: 'Save item' }).click()
+  await addOneItem(page, dialog, { name: 'Bamboo Toothbrush', count: 2, shelf: 'Dental' })
   await expect(page.getByRole('button', { name: 'Open Bamboo Toothbrush to edit' })).toBeVisible()
 
   await accountMenuButton(page).click()

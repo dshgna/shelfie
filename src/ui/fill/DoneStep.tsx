@@ -2,7 +2,8 @@
 // with reduced motion), "N items on your shelves", a note about anything left off, and "Where
 // everything went", grouped by shelf. Phone: See my shelves, then Fill more and Undo all side by
 // side. Web: the jar, title, note and buttons on the left, Where Everything Went on the right in
-// two columns. (The design's "Get greener suggestions" card is not built yet.)
+// two columns. (The design's "Get greener suggestions" card is not built yet.) When Add each item
+// was ticked with other methods on the web, "Next: Add each item" comes first (8 Dec 2026).
 
 import type { RefObject } from 'react'
 import { Button } from 'react-aria-components'
@@ -117,6 +118,7 @@ export function DoneStep({
   onFillMore,
   onUndoAll,
   undoing,
+  next,
 }: {
   saved: readonly SavedAddition[]
   note: string
@@ -126,6 +128,8 @@ export function DoneStep({
   onFillMore: () => void
   onUndoAll: () => void
   undoing: boolean
+  /** A ticked method still to do ("Next: Add each item"): it becomes the main button. */
+  next?: { label: string; onPress: () => void }
 }) {
   const title = doneTitle(saved.length, wide)
   const heading = (
@@ -151,7 +155,12 @@ export function DoneStep({
           {heading}
           {noteLine}
           <div className="flex flex-wrap justify-center gap-2.5">
-            <Button onPress={onSeeShelves} className={PRIMARY}>
+            {next && (
+              <Button onPress={next.onPress} className={PRIMARY}>
+                {next.label}
+              </Button>
+            )}
+            <Button onPress={onSeeShelves} className={next ? SECONDARY : PRIMARY}>
               See my shelves
             </Button>
             <Button onPress={onFillMore} className={SECONDARY}>
@@ -185,7 +194,15 @@ export function DoneStep({
         </div>
       )}
       <div className="flex flex-none flex-col gap-2 pt-1">
-        <Button onPress={onSeeShelves} className={`${PRIMARY} min-h-[52px] w-full`}>
+        {next && (
+          <Button onPress={next.onPress} className={`${PRIMARY} min-h-[52px] w-full`}>
+            {next.label}
+          </Button>
+        )}
+        <Button
+          onPress={onSeeShelves}
+          className={`${next ? SECONDARY : PRIMARY} min-h-[52px] w-full`}
+        >
           See my shelves
         </Button>
         <div className="flex gap-2">

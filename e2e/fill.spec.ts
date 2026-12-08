@@ -1,25 +1,28 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { FAKE_SUPABASE_ORIGIN, openSignedIn } from './fake-supabase'
+import { isWebLayout, openPaste, ordersBox } from './fill-helpers'
 
 // Fill my shelves, with the mock reader's invented rows: Oat Shampoo (tops up the example item),
 // Rice Water Toner, Gentle Gel Wash (unsure shelf), Lemon Washing-Up Liquid and Lavender Bath
 // Salts (returned).
 
 // The e2e build's switch: Paste and Add each item are Planned until they ship, so these tests
-// switch them on (src/ui/fill/import-methods.ts) and go through Choose a method first.
+// switch them on (src/ui/fill/import-methods.ts) and go through Choose a method first. The desktop
+// project is the web layout (tick boxes and import screens, 8 Dec 2026), the phone project the
+// phone layout (fill-helpers.ts).
 const WITH_METHODS = '/app/?methods=paste,add'
 
 async function openFill(page: Page): Promise<Locator> {
   await openSignedIn(page, WITH_METHODS)
   await page.getByRole('button', { name: 'Fill my shelves' }).click()
   const dialog = page.getByRole('dialog', { name: 'Fill my shelves' })
-  await dialog.getByRole('button', { name: 'Paste or upload orders' }).click()
+  await openPaste(page, dialog)
   return dialog
 }
 
 async function openReview(page: Page): Promise<Locator> {
   const dialog = await openFill(page)
-  await dialog.getByRole('textbox', { name: 'Order text' }).fill('Invented order text')
+  await ordersBox(page, dialog).fill('Invented order text')
   await dialog.getByRole('button', { name: 'Read my orders' }).click()
   await expect(dialog.getByRole('heading', { name: 'Review 5 Items' })).toBeVisible()
   // Review opens on the rows to check; these tests use every row.
@@ -38,7 +41,11 @@ const focusedLabel = (page: Page) =>
     return el?.getAttribute('aria-label') ?? el?.labels?.[0]?.textContent ?? el?.textContent
   })
 
-test('Orders lists the import options with Now or Planned, never Coming soon', async ({ page }) => {
+test('Orders lists the import options with Now or Planned, never Coming soon', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'the phone layout')
   const dialog = await openFill(page)
   const options = dialog.getByRole('radiogroup', { name: 'How Should Orders Get In?' })
   for (const name of ['Paste text or screenshots', 'Add each item']) {
@@ -62,7 +69,9 @@ test('Orders lists the import options with Now or Planned, never Coming soon', a
 
 test('says plainly that sending to AI will be a per-use action, and nothing leaves yet', async ({
   page,
+  isMobile,
 }) => {
+  test.skip(!isMobile, 'the phone layout')
   const dialog = await openFill(page)
   await expect(dialog.getByText('Nothing leaves your device yet.')).toBeVisible()
   await expect(dialog.getByText(/only when you press Read my orders, each time/)).toBeVisible()
@@ -215,13 +224,14 @@ test('closing the dialog discards the review', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await page.getByRole('button', { name: 'Fill my shelves' }).click()
-  await dialog.getByRole('button', { name: 'Paste or upload orders' }).click()
-  await expect(dialog.getByRole('textbox', { name: 'Order text' })).toHaveValue('')
+  await openPaste(page, dialog)
+  await expect(ordersBox(page, dialog)).toHaveValue('')
   await expect(dialog.getByRole('button', { name: /^Edit details of/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Open Rice Water Toner to edit' })).toHaveCount(0)
 })
 
-test('Add each item opens the item editor', async ({ page }) => {
+test('Add each item opens the item editor', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'the phone layout')
   const dialog = await openFill(page)
   await dialog.getByText('Add each item', { exact: true }).click()
   await dialog.getByRole('button', { name: 'Add an item' }).click()
@@ -264,4 +274,154 @@ test('the whole flow stays on our origin, with 44px controls and no native pop-u
   await expect(dialog.getByRole('status')).toBeVisible()
   expect(foreign).toEqual([])
   expect(nativeDialog).toBe(false)
+})
+
+// ---------------------------------------------------------------------------------------------
+// The web layout (design, 8 Dec 2026)
+
+test.describe('the web layout', () => {
+  test.skip(({ isMobile }) => isMobile, 'the web layout')
+
+  async function openChoose(page: Page): Promise<Locator> {
+    await openSignedIn(page, WITH_METHODS)
+    await page.getByRole('button', { name: 'Fill my shelves' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Fill my shelves' })
+    await expect(dialog.getByText('Select all that apply.')).toBeVisible()
+    return dialog
+  }
+
+  test('the header: a 36px close button in a 44px target, and the steps across the full width', async ({
+    page,
+  }) => {
+    expect(isWebLayout(page)).toBe(true)
+    const dialog = await openChoose(page)
+    const close = dialog.getByRole('button', { name: 'Close Fill my shelves' })
+    const target = await close.boundingBox()
+    const drawn = await close.locator('span').first().boundingBox()
+    expect(target?.height).toBe(44)
+    expect(drawn?.width).toBe(36)
+    expect(drawn?.height).toBe(36)
+    // Full width: from the logo's left edge to the close button's right edge.
+    const steps = await dialog.getByRole('list', { name: 'Steps' }).boundingBox()
+    const logo = await dialog.locator('svg.md\\:size-10').boundingBox()
+    expect(steps?.x).toBeCloseTo(logo?.x ?? -1, 0)
+    expect((steps?.x ?? 0) + (steps?.width ?? 0)).toBeCloseTo(
+      (drawn?.x ?? 0) + (drawn?.width ?? 0),
+      0,
+    )
+  })
+
+  test('three columns from 1024px and two below; the jar is 104px', async ({ page }) => {
+    const dialog = await openChoose(page)
+    const columns = () =>
+      dialog
+        .getByRole('group', { name: 'Ways to fill your shelves' })
+        .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)
+    expect(await columns()).toBe(3)
+    const jar = dialog.locator('svg.w-\\[104px\\]')
+    expect((await jar.boundingBox())?.width).toBe(104)
+    await page.setViewportSize({ width: 900, height: 900 })
+    expect(await columns()).toBe(2)
+  })
+
+  test('ticks run in order into one Review, then Done offers Next: Add each item', async ({
+    page,
+  }) => {
+    const dialog = await openChoose(page)
+    const continueButton = dialog.getByRole('button', { name: 'Continue' })
+    await expect(continueButton).toBeDisabled()
+    await dialog.getByRole('checkbox', { name: 'Add each item' }).check({ force: true })
+    await dialog.getByRole('checkbox', { name: 'Paste or upload orders' }).check({ force: true })
+    await expect(dialog.getByText(/You'll do them one after another\./)).toBeVisible()
+    await continueButton.click()
+
+    await expect(
+      dialog.getByRole('heading', { name: 'Paste or upload your orders.' }),
+    ).toBeFocused()
+    await expect(dialog.getByText('Remove any with', { exact: false })).toHaveCount(0)
+    await ordersBox(page, dialog).fill('Invented order text')
+    await dialog.getByRole('button', { name: 'Read my orders' }).click()
+    await expect(dialog.getByRole('heading', { name: 'Review 5 Items' })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Add 4 to my shelves' }).click()
+    await expect(dialog.getByRole('heading', { name: '4 Items on Your Shelves' })).toBeFocused()
+
+    await dialog.getByRole('button', { name: 'Next: Add each item' }).click()
+    await expect(dialog.getByRole('heading', { name: 'Add each item.' })).toBeFocused()
+    const form = dialog.getByRole('region', { name: 'Add an item' })
+    await form.getByRole('textbox', { name: 'What is it?' }).fill('Calm Leaf Soothing Toner')
+    await expect(form.getByRole('radio', { name: 'Skincare › Toner' })).toBeChecked()
+    await expect(form.getByRole('radio', { name: 'Skincare › Essence' })).not.toBeChecked()
+    await form.getByRole('textbox', { name: 'Brand' }).fill('Fernleaf')
+    await form.getByRole('button', { name: 'Add item' }).click()
+    await expect(dialog.getByRole('heading', { name: 'Added so Far (1)' })).toBeVisible()
+    await expect(dialog.getByText('Fernleaf · ×1 · Skincare › Toner')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Review 1 item' }).click()
+    await dialog.getByRole('button', { name: 'Add 1 to my shelves' }).click()
+    await expect(dialog.getByRole('heading', { name: '1 Item on Your Shelves' })).toBeFocused()
+    await expect(dialog.getByRole('button', { name: /^Next:/ })).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'See my shelves' }).click()
+    await expect(
+      page.getByRole('button', { name: 'Open Calm Leaf Soothing Toner to edit' }),
+    ).toBeVisible()
+  })
+
+  test('Paste lists chosen PDFs, each with a remove button, and reads them', async ({ page }) => {
+    const dialog = await openFill(page)
+    await expect(
+      dialog.getByText('Your text and PDFs are sent to Shelfie to be read.', { exact: false }),
+    ).toBeVisible()
+    const read = dialog.getByRole('button', { name: 'Read my orders' })
+    await expect(read).toBeDisabled()
+    await dialog.locator('input[type=file]').setInputFiles([
+      {
+        name: 'Invented receipt.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('%PDF-1.4'),
+      },
+    ])
+    const list = dialog.getByRole('list', { name: 'PDFs to read' })
+    await expect(list.getByText('Invented receipt.pdf')).toBeVisible()
+    await expect(read).toBeEnabled()
+    await list.getByRole('button', { name: 'Remove Invented receipt.pdf' }).click()
+    await expect(list).toHaveCount(0)
+    await expect(read).toBeDisabled()
+  })
+
+  test('the method row opens the Planned screens, where nothing can be pressed', async ({
+    page,
+  }) => {
+    const dialog = await openFill(page)
+    const nav = dialog.getByRole('navigation', { name: 'Import method' })
+    await expect(nav.getByRole('button')).toHaveCount(5)
+    for (const [tile, title, action] of [
+      ['Screenshot, Planned', 'Upload screenshots of your orders.', 'Read 3 screenshots'],
+      ['Email, Planned', 'Connect email.', 'Read 12 order emails'],
+      ['Store, Planned', 'Connect to a store.', 'Read 8 orders'],
+    ] as const) {
+      await nav.getByRole('button', { name: tile }).click()
+      await expect(dialog.getByRole('heading', { name: title })).toBeFocused()
+      await expect(dialog.getByRole('button', { name: action })).toBeDisabled()
+    }
+  })
+
+  test('each web screen fits sideways with no page scroll, in light and dark', async ({ page }) => {
+    const dialog = await openFill(page)
+    const nav = () => dialog.getByRole('navigation', { name: 'Import method' })
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme })
+      for (const tile of [
+        'Screenshot, Planned',
+        'Add item',
+        'Email, Planned',
+        'Store, Planned',
+        'Paste',
+      ]) {
+        await nav().getByRole('button', { name: tile }).click()
+        const sideways = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        )
+        expect(sideways).toBe(0)
+      }
+    }
+  })
 })

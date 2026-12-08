@@ -1,10 +1,17 @@
-// "Fill my shelves": Choose a method, Scan or Orders, Review and Done, in one dialog. Ported from
-// the prototype's fill flow and the design canvas's Fill screens (28 Nov 2026). Reading uses the
-// mock in read-orders.ts (no AI, no network) for orders; Scan reads barcodes on the phone and
-// looks names up only when the person opted in (src/lib/barcode). Scans and review rows live in
-// this component's state only, so closing the dialog discards them. Adding saves through
-// ItemRepository, each row as an item (new or topped up) with a purchase record. Review is in
-// ReviewStep.tsx, Done in DoneStep.tsx, the camera in ScanStep.tsx.
+// "Fill my shelves": Choose a method, the import screens, Review and Done, in one dialog. Ported
+// from the prototype's fill flow and the design canvas's Fill screens (28 Nov 2026; web Choose and
+// import screens 8 Dec 2026). Reading uses the mock in read-orders.ts (no AI, no network) for
+// orders; Scan reads barcodes on the phone and looks names up only when the person opted in
+// (src/lib/barcode). Scans, pasted text, PDFs, typed items and review rows live in this
+// component's state only, so closing the dialog discards them. Adding saves through
+// ItemRepository, each row as an item (new or topped up) with a purchase record.
+//
+// Phone (below 768px): one tap on Choose a method opens a method (Scan, the Orders step, or the
+// item editor for Add each item). Web (768px and up): methods are ticked, and Continue runs them
+// in order (runOrder) through their screens into one Review; Add each item runs last, from Done's
+// "Next: Add each item". The method row on each screen switches to another method's screen.
+// Review is in ReviewStep.tsx, Done in DoneStep.tsx, the camera in ScanStep.tsx, the web screens
+// in PasteScreen.tsx, AddItemsScreen.tsx and PlannedScreens.tsx.
 
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -30,10 +37,21 @@ import { LogoJar } from '../Header'
 import { Leaves } from '../Leaves'
 import { PlanLabel } from '../PlanLabel'
 import { recordStep } from '../steps'
-import { ChooseMethod } from './ChooseMethod'
+import { AddItemsScreen } from './AddItemsScreen'
+import { rawRow, type AddedItem } from './add-items'
+import { ChooseMethod, ChooseMethodsWeb } from './ChooseMethod'
 import { doneNote, type SavedAddition } from './done'
 import { DoneStep } from './DoneStep'
-import { currentMethodOverrides, methodsFor, type WiredMethodId } from './import-methods'
+import {
+  currentMethodOverrides,
+  methodsFor,
+  runOrder,
+  type ImportMethodId,
+  type WiredMethodId,
+} from './import-methods'
+import { PasteScreen, type PdfFile } from './PasteScreen'
+import { EmailScreen, ScreenshotsScreen, StoreScreen } from './PlannedScreens'
+import { useWebLayout } from './web-layout'
 import { readOrders } from './read-orders'
 import { additionsFor, rowsFromReply, type ReviewRow } from './review'
 import { createAppLookup } from '../../lib/barcode/client'
@@ -44,7 +62,7 @@ import { createMemoryBarcodeCache, type BarcodeCacheStore } from '../../storage/
 import { ReviewStep } from './ReviewStep'
 import { ScanStep } from './ScanStep'
 
-type Step = 'choose' | 'scan' | 'orders' | 'review' | 'done'
+type Step = 'choose' | 'scan' | 'orders' | 'import' | 'review' | 'done'
 type Method = 'paste' | 'each'
 
 const PRIMARY = `${BUTTON} border-accent bg-accent text-surface hover:opacity-90 data-disabled:opacity-50`
@@ -96,9 +114,10 @@ function Steps({ step }: { step: Step }) {
     ['review', 'Review'],
     ['done', 'Done'],
   ]
-  // Choose a method and Scan are part of step 1 (Orders).
+  // Choose a method, Scan and the import screens are part of step 1 (Orders).
   const at = steps.findIndex(
-    ([key]) => key === (step === 'choose' || step === 'scan' ? 'orders' : step),
+    ([key]) =>
+      key === (step === 'choose' || step === 'scan' || step === 'import' ? 'orders' : step),
   )
   return (
     <ol aria-label="Steps" className="m-0 flex list-none items-center gap-2 p-0 text-sm">
@@ -106,11 +125,11 @@ function Steps({ step }: { step: Step }) {
         <li
           key={key}
           aria-current={index === at ? 'step' : undefined}
-          className="flex min-w-0 flex-1 items-center gap-2 last:flex-none md:flex-none"
+          className="flex min-w-0 flex-1 items-center gap-2 last:flex-none"
         >
           <span
             aria-hidden="true"
-            className={`grid size-[26px] flex-none place-items-center rounded-full border text-xs font-semibold ${
+            className={`grid size-[26px] flex-none place-items-center rounded-full border text-xs font-semibold md:size-6 md:font-bold ${
               index === at
                 ? 'border-2 border-accent bg-cream text-accent'
                 : index < at
@@ -120,10 +139,19 @@ function Steps({ step }: { step: Step }) {
           >
             {index < at ? '✓' : index + 1}
           </span>
-          <span className={index === at ? 'font-semibold text-ink' : 'text-muted'}>{label}</span>
+          <span
+            className={
+              index === at ? 'font-semibold text-ink md:font-bold' : 'text-muted md:font-medium'
+            }
+          >
+            {label}
+          </span>
           {index < at && <span className="sr-only"> (done)</span>}
           {index < steps.length - 1 && (
-            <span aria-hidden="true" className="h-px min-w-3 flex-1 bg-line md:w-28 md:flex-none" />
+            <span
+              aria-hidden="true"
+              className="h-px min-w-3 flex-1 bg-line md:h-0.5 md:rounded-full md:bg-ink/15"
+            />
           )}
         </li>
       ))}
@@ -276,6 +304,7 @@ export function FillDialog({
   lookup: givenLookup,
 }: FillDialogProps) {
   const wide = useWide()
+  const web = useWebLayout()
   const [scanner] = useState(() => (givenScanner === undefined ? scannerForBuild() : givenScanner))
   const [lookup] = useState(
     () =>
@@ -307,6 +336,17 @@ export function FillDialog({
     if (step === 'scan') recordStep('Scan')
   }, [step])
   const [method, setMethod] = useState<WiredMethodId>('paste')
+  // The web flow: what's ticked on Choose a method, the screen open now, the ticked screens still
+  // to come, whether Add each item waits on Done, and the raw rows read so far (one Review).
+  const [ticked, setTicked] = useState<Set<ImportMethodId>>(new Set())
+  const [screen, setScreen] = useState<ImportMethodId>('paste')
+  const [queue, setQueue] = useState<ImportMethodId[]>([])
+  const [addNext, setAddNext] = useState(false)
+  const [collected, setCollected] = useState<unknown[]>([])
+  const [pasteText, setPasteText] = useState('')
+  const [pdfs, setPdfs] = useState<PdfFile[]>([])
+  const [added, setAdded] = useState<AddedItem[]>([])
+  const screenHeading = useRef<HTMLHeadingElement>(null)
   // Scans: pictures in memory only, dropped after reading and when the dialog closes.
   const [rows, setRows] = useState<ReviewRow[]>([])
   const [saving, setSaving] = useState(false)
@@ -324,6 +364,9 @@ export function FillDialog({
     }
     if (step === 'done') stepHeading.current?.focus()
   }, [step])
+  useEffect(() => {
+    if (step === 'import') screenHeading.current?.focus()
+  }, [step, screen])
 
   const toReview = (found: ReviewRow[], empty: string) => {
     if (found.length === 0) {
@@ -412,7 +455,79 @@ export function FillDialog({
     setSaved([])
     setNote('')
     setError('')
+    setCollected([])
+    setQueue([])
+    setAddNext(false)
+    setPasteText('')
+    setPdfs([])
+    setAdded([])
     setStep('choose')
+  }
+
+  // ----- The web flow -----
+
+  const openScreen = (id: ImportMethodId) => {
+    setScreen(id)
+    if (id === 'scan' || id === 'paste' || id === 'add') setMethod(id)
+    setError('')
+    setStep('import')
+  }
+
+  /** Continue on Choose a method: the ticked methods in order, Add each item last (on Done). */
+  const startTicked = () => {
+    const order = runOrder(ticked)
+    const imports = order.filter((id) => id !== 'add')
+    const [first, ...rest] = imports
+    setCollected([])
+    setAddNext(order.includes('add') && first !== undefined)
+    setQueue(rest)
+    openScreen(first ?? 'add')
+  }
+
+  /** One screen's rows are in: on to the next ticked screen, or to Review with all of them. */
+  const finishScreen = (found: readonly unknown[]) => {
+    const all = [...collected, ...found]
+    const [next, ...rest] = queue
+    if (next !== undefined) {
+      setCollected(all)
+      setQueue(rest)
+      openScreen(next)
+      return
+    }
+    setCollected([])
+    toReview(rowsFromReply({ rows: all }, today), "I couldn't find any items to review.")
+  }
+
+  const readPasted = async () => {
+    setError('')
+    try {
+      const reply = await readOrders(pasteText)
+      if (reply.rows.length === 0) {
+        setError("I couldn't find any items in that text.")
+        return
+      }
+      finishScreen(reply.rows)
+    } catch (cause) {
+      console.error('Shelfie: could not read the orders', cause)
+      setError("Couldn't read that. Try again.")
+    }
+  }
+
+  const reviewAdded = () => {
+    setError('')
+    finishScreen(added.map((item) => rawRow(item, today)))
+    setAdded([])
+  }
+
+  /** Done's "Next: Add each item", when it was ticked with other methods. */
+  const nextAdd = () => {
+    setAddNext(false)
+    setRows([])
+    setSaved([])
+    setNote('')
+    setQueue([])
+    setCollected([])
+    openScreen('add')
   }
 
   const choose = (id: WiredMethodId) => {
@@ -424,6 +539,7 @@ export function FillDialog({
   }
 
   const phoneMethods = methodsFor(false, nowMethods)
+  const webMethods = methodsFor(true, nowMethods)
   // Phone: the bar says where you are, with a back button (Review back to the method, Done to the
   // shelves). Web: the "Shelfie / Fill My Shelves" header on every step.
   const phoneTitle =
@@ -493,26 +609,31 @@ export function FillDialog({
                 <LogoJar className="size-8 md:size-10" />
                 <p
                   aria-hidden="true"
-                  className="m-0 flex min-w-0 items-baseline gap-2.5 font-display text-[22px] leading-tight font-semibold md:text-[26px]"
+                  className="m-0 flex min-w-0 items-center gap-2.5 font-display text-[22px] leading-tight font-semibold md:gap-3.5 md:text-[26px]"
                 >
                   <span className="hidden md:inline">Shelfie</span>
-                  <span className="hidden text-base text-muted md:inline">/</span>
+                  <span className="hidden font-sans text-sm font-normal text-muted md:inline">
+                    /
+                  </span>
                   <span>Fill My Shelves</span>
                 </p>
+                {/* 36px on the web (design, 8 Dec 2026), drawn inside a 44px target. */}
                 <Button
                   onPress={onClose}
                   aria-label="Close Fill my shelves"
-                  className={`ml-auto grid size-[44px] flex-none place-items-center rounded-xl border border-edge bg-surface text-ink hover:bg-surface-2 ${FOCUS}`}
+                  className={`group ml-auto grid size-[44px] flex-none place-items-center rounded-xl md:-mr-1 ${FOCUS}`}
                 >
-                  <svg
-                    viewBox="0 0 16 16"
-                    width="16"
-                    height="16"
-                    aria-hidden="true"
-                    className="fill-none stroke-current [stroke-width:2] [stroke-linecap:round]"
-                  >
-                    <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
-                  </svg>
+                  <span className="grid size-[44px] place-items-center rounded-xl border border-edge bg-surface text-ink group-hover:bg-surface-2 md:size-[36px] md:rounded-[10px]">
+                    <svg
+                      viewBox="0 0 16 16"
+                      width="16"
+                      height="16"
+                      aria-hidden="true"
+                      className="fill-none stroke-current [stroke-width:2] [stroke-linecap:round]"
+                    >
+                      <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+                    </svg>
+                  </span>
                 </Button>
               </div>
             )}
@@ -521,7 +642,7 @@ export function FillDialog({
           <div
             data-scroll-region
             className={`relative flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3 pb-4 md:px-8 md:pt-4 ${
-              step === 'choose' || step === 'done' ? 'md:pb-8' : ''
+              step === 'choose' || step === 'done' || step === 'import' ? 'md:pb-8' : ''
             }`}
           >
             {error && (
@@ -529,8 +650,51 @@ export function FillDialog({
                 {error}
               </p>
             )}
-            {step === 'choose' && (
-              <ChooseMethod wide={wide} methods={methodsFor(wide, nowMethods)} onChoose={choose} />
+            {step === 'choose' &&
+              (web ? (
+                <ChooseMethodsWeb
+                  methods={webMethods}
+                  ticked={ticked}
+                  onTicked={setTicked}
+                  onContinue={startTicked}
+                />
+              ) : (
+                <ChooseMethod methods={phoneMethods} onChoose={choose} />
+              ))}
+            {step === 'import' && screen === 'paste' && (
+              <PasteScreen
+                methods={webMethods}
+                headingRef={screenHeading}
+                text={pasteText}
+                pdfs={pdfs}
+                onText={setPasteText}
+                onPdfs={setPdfs}
+                onRead={() => void readPasted()}
+                onChoose={openScreen}
+              />
+            )}
+            {step === 'import' && screen === 'add' && (
+              <AddItemsScreen
+                methods={webMethods}
+                headingRef={screenHeading}
+                items={added}
+                onItems={setAdded}
+                onReview={reviewAdded}
+                onChoose={openScreen}
+              />
+            )}
+            {step === 'import' && screen === 'screenshots' && (
+              <ScreenshotsScreen
+                methods={webMethods}
+                headingRef={screenHeading}
+                onChoose={openScreen}
+              />
+            )}
+            {step === 'import' && screen === 'email' && (
+              <EmailScreen methods={webMethods} headingRef={screenHeading} onChoose={openScreen} />
+            )}
+            {step === 'import' && screen === 'store' && (
+              <StoreScreen methods={webMethods} headingRef={screenHeading} onChoose={openScreen} />
             )}
             {step === 'orders' && (
               <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
@@ -567,6 +731,7 @@ export function FillDialog({
                   onFillMore={fillMore}
                   onUndoAll={() => void undoAll()}
                   undoing={undoing}
+                  {...(addNext ? { next: { label: 'Next: Add each item', onPress: nextAdd } } : {})}
                 />
               </div>
             )}

@@ -2,10 +2,12 @@
 // Names and lines are from the design canvas's "Fill My Shelves" screen (28 Nov 2026).
 //
 // Every method is 'planned' until its feature ships: a planned method is greyed out, says
-// Planned, is aria-disabled and does nothing when pressed. Switching one on is changing its status
-// here to 'now'. Only methods whose screen exists can be 'now' (the WiredMethodId type): Scan opens
-// the camera, Paste or upload orders the Orders step, Add each item the item editor. The others
-// have no screen yet, so their type allows only 'planned'.
+// Planned, and can't be chosen (phone) or ticked (web). Switching one on is changing its status
+// here to 'now'. Only methods that work can be 'now' (the WiredMethodId type): Scan opens the
+// camera, Paste or upload orders the Orders step, Add each item the item editor (phone) or its
+// own screen (web). Upload screenshots, Connect email and Connect to a store have web screens
+// (design, 8 Dec 2026) reachable from the method row, but nothing on them works yet, so their
+// type allows only 'planned'.
 //
 // Scan is on in the phone app only (Capacitor.isNativePlatform()): on the web, at any width, it
 // stays Planned and points to the app (owner, 28 Nov 2026).
@@ -116,6 +118,30 @@ export function methodsFor(
   if (!wide) return withStatus
   const scan = withStatus.filter((method) => method.phoneOnly)
   return [...withStatus.filter((method) => !method.phoneOnly), ...scan]
+}
+
+/**
+ * The web Choose a method's bottom bar (8 Dec 2026): "2 selected:" in bold, then the names and,
+ * for more than one, "You'll do them one after another."
+ */
+export function selectedSummary(names: readonly string[]): { count: string; rest: string } {
+  if (names.length === 0) return { count: 'Nothing selected yet.', rest: '' }
+  const list = `${names.join(', ')}.`
+  return {
+    count: `${names.length} selected:`,
+    rest: names.length === 1 ? list : `${list} You'll do them one after another.`,
+  }
+}
+
+/**
+ * The order the ticked methods run in: the web grid's order, with Add each item last (it is
+ * offered on Done, "Next: Add each item", after the others have been reviewed and added).
+ */
+export function runOrder(ticked: ReadonlySet<ImportMethodId>): ImportMethodId[] {
+  const inGrid = methodsFor(true)
+    .map((method) => method.id)
+    .filter((id) => ticked.has(id))
+  return [...inGrid.filter((id) => id !== 'add'), ...inGrid.filter((id) => id === 'add')]
 }
 
 /**
