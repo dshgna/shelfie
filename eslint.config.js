@@ -12,6 +12,17 @@ const indexedDbPackages = ['dexie', 'fake-indexeddb'].map((name) => ({
   message: INDEXEDDB_MESSAGE,
 }))
 
+// The AI provider's SDK belongs only in the ai-import edge function, which holds the key: the app
+// must never contact the provider itself (CLAUDE.md, privacy rule 1). Banned everywhere else, the
+// same way as IndexedDB (static and dynamic imports, require).
+const AI_SDK_MESSAGE = 'Only supabase/functions/ai-import may use the AI provider SDK.'
+const aiSdkPackages = [{ regex: '^@anthropic-ai/', message: AI_SDK_MESSAGE }]
+const AI_SDK_SOURCE = '/^@anthropic-ai\\//'
+const aiSdkDynamicImports = [
+  `ImportExpression[source.value=${AI_SDK_SOURCE}]`,
+  `CallExpression[callee.name='require'][arguments.0.value=${AI_SDK_SOURCE}]`,
+].map((selector) => ({ selector, message: AI_SDK_MESSAGE }))
+
 // no-restricted-imports sees only static imports and re-exports, so dynamic import('dexie') and
 // require('dexie') are caught here. The domain block below sets its own no-restricted-syntax,
 // which replaces this one for src/domain, so it repeats these.
@@ -23,7 +34,23 @@ const indexedDbDynamicImports = [
 
 const indexedDbBlock = {
   files: ['**/*.{ts,tsx}'],
-  ignores: ['src/storage/**'],
+  ignores: ['src/storage/**', 'supabase/functions/ai-import/**'],
+  rules: {
+    'no-restricted-imports': ['error', { patterns: [...indexedDbPackages, ...aiSdkPackages] }],
+    'no-restricted-syntax': ['error', ...indexedDbDynamicImports, ...aiSdkDynamicImports],
+  },
+}
+
+// src/storage may use IndexedDB but not the AI SDK; ai-import the AI SDK but not IndexedDB.
+const storageBlock = {
+  files: ['src/storage/**/*.{ts,tsx}'],
+  rules: {
+    'no-restricted-imports': ['error', { patterns: aiSdkPackages }],
+    'no-restricted-syntax': ['error', ...aiSdkDynamicImports],
+  },
+}
+const aiImportBlock = {
+  files: ['supabase/functions/ai-import/**/*.ts'],
   rules: {
     'no-restricted-imports': ['error', { patterns: indexedDbPackages }],
     'no-restricted-syntax': ['error', ...indexedDbDynamicImports],
@@ -37,6 +64,7 @@ const DOMAIN_RULES = 'src/domain/README.md'
 // last matching setting of a rule), so they repeat its patterns.
 const domainBannedPackages = [
   ...indexedDbPackages,
+  ...aiSdkPackages,
   { regex: '^react(-dom)?(/|$)', message: `No React in src/domain. See ${DOMAIN_RULES}.` },
   {
     regex: '^react-aria-components(/|$)',
@@ -134,12 +162,19 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   indexedDbBlock,
+  storageBlock,
+  aiImportBlock,
   ...domainImportBlocks,
   {
     files: ['src/domain/**/*.ts'],
     rules: {
       'no-restricted-globals': ['error', ...domainBannedGlobals],
-      'no-restricted-syntax': ['error', ...domainBannedSyntax, ...indexedDbDynamicImports],
+      'no-restricted-syntax': [
+        'error',
+        ...domainBannedSyntax,
+        ...indexedDbDynamicImports,
+        ...aiSdkDynamicImports,
+      ],
     },
   },
 )

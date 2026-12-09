@@ -90,13 +90,17 @@ for (const [width, height] of [
       expect(fit).toEqual({ sideways: 0, page: 0, region: 0 })
     })
 
-    test('every method is greyed out, says Planned, and does nothing when pressed', async ({
+    test('every method but Upload screenshots is greyed out, says Planned, and does nothing', async ({
       page,
     }) => {
       await startNewAccount(page)
       if (width < 768) {
-        const methods = cards(page)
-        await expect(methods).toHaveCount(6)
+        await expect(cards(page)).toHaveCount(6)
+        await expect(
+          dialogOf(page).getByRole('button', { name: 'Upload screenshots', exact: true }),
+        ).not.toHaveAttribute('aria-disabled')
+        const methods = dialogOf(page).locator('button[aria-describedby][aria-disabled="true"]')
+        await expect(methods).toHaveCount(5)
         for (const card of await methods.all()) {
           await expect(card).toHaveAttribute('aria-disabled', 'true')
           await expect(card).toHaveAccessibleName(/, Planned$/)
@@ -105,9 +109,14 @@ for (const [width, height] of [
           await expect(dialogOf(page).getByText(QUESTION)).toBeVisible()
         }
       } else {
-        // The web: tick boxes, all disabled, and Scan as a phone-only card. Continue stays off.
-        const boxes = dialogOf(page).getByRole('checkbox')
-        await expect(boxes).toHaveCount(5)
+        // The web: tick boxes, all but Upload screenshots disabled, and Scan as a phone-only
+        // card. Continue stays off until something is ticked.
+        await expect(dialogOf(page).getByRole('checkbox')).toHaveCount(5)
+        await expect(
+          dialogOf(page).getByRole('checkbox', { name: 'Upload screenshots', exact: true }),
+        ).toBeEnabled()
+        const boxes = dialogOf(page).getByRole('checkbox', { name: /, Planned$/ })
+        await expect(boxes).toHaveCount(4)
         for (const box of await boxes.all()) {
           await expect(box).toBeDisabled()
           await expect(box).toHaveAccessibleName(/, Planned$/)

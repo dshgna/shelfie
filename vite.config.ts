@@ -98,6 +98,9 @@ export default defineConfig(({ mode }) => {
       // `// @vitest-environment jsdom` line at the top of the file.
       environment: 'node',
       include: ['src/**/*.test.ts', 'src/ui/**/*.test.tsx', 'supabase/functions/**/*.test.ts'],
+      // The longest component tests walk whole flows with userEvent (about 0.6 s on an idle
+      // machine); under a fully loaded run they can pass the 5 s default, so allow 15 s.
+      testTimeout: 15_000,
     },
   }
 })

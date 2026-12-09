@@ -1,5 +1,5 @@
-// The web screens for the import methods that are still Planned (design 2c, 2e and 2f, 8 Dec
-// 2026): Upload screenshots, Connect email and Connect to a store. They can't be ticked on Choose a
+// The web screens for the import methods that are still Planned (design 2e and 2f, 8 Dec 2026):
+// Connect email and Connect to a store. They can't be ticked on Choose a
 // method, so they open only from the method row. They show the design with its invented example
 // accounts and orders, and nothing on them works yet: every control is disabled and the main
 // action says Planned. Nothing here reads files, connects to anything or sends anything.
@@ -15,7 +15,6 @@ import {
   MethodRow,
   PANEL,
   PrivacyNote,
-  SECONDARY_LG,
 } from './ImportLayout'
 import type { ImportMethod, ImportMethodId } from './import-methods'
 
@@ -109,75 +108,6 @@ function TickRow({ name, detail }: { name: string; detail: string }) {
         )}
       </Checkbox>
     </li>
-  )
-}
-
-export function ScreenshotsScreen({ methods, headingRef, onChoose }: PlannedScreenProps) {
-  const examples = [
-    [90, 60, 80, 70, 50, 85, 65],
-    [70, 85, 55, 90, 60, 75, 80],
-    [90, 60, 80, 70, 50, 85, 65],
-  ]
-  return (
-    <ImportScreen
-      bubble={
-        <JarBubble
-          title="Upload screenshots of your orders."
-          lines="Best: screenshots that show item names and quantities. Crop out addresses and card numbers."
-          note="Your screenshots are sent to Shelfie to be read. Shelfie keeps only the items it finds, not the pictures."
-          headingRef={headingRef}
-        />
-      }
-      row={<MethodRow methods={methods} current="screenshots" onChoose={onChoose} />}
-    >
-      <section className={PANEL}>
-        <div className="flex flex-col items-center gap-2 rounded-2xl border-[1.5px] border-dashed border-accent bg-accent/6 p-7 text-center">
-          <span className="flex text-accent">
-            <Icon name="image" size={34} />
-          </span>
-          <b className="text-[17px] leading-[1.2] font-semibold">Drop screenshots here</b>
-          <span className="text-sm leading-[1.3] text-muted">or</span>
-          <Button isDisabled className={SECONDARY_LG}>
-            Choose files
-          </Button>
-          <span className="text-[13px] leading-[1.3] text-muted">
-            PNG or JPG, up to 10 at a time
-          </span>
-        </div>
-        <b className="text-[15px] leading-[1.2] font-semibold">3 screenshots</b>
-        <ul
-          aria-label="Example screenshots"
-          className="m-0 grid list-none grid-cols-6 gap-3 p-0 pt-2 pr-2"
-        >
-          {examples.map((widths, index) => (
-            <li
-              key={index}
-              className="relative flex aspect-[9/16] flex-col gap-1.5 rounded-xl border border-ink/15 bg-ink/6 px-2 py-2.5"
-            >
-              {widths.map((width, line) => (
-                <i
-                  key={line}
-                  aria-hidden="true"
-                  className="block h-[5px] rounded-[3px] bg-ink/15"
-                  style={{ width: `${width}%` }}
-                />
-              ))}
-              <span className="sr-only">Example screenshot {index + 1}</span>
-              <Button
-                isDisabled
-                aria-label={`Remove screenshot ${index + 1}`}
-                className="absolute -top-4 -right-4 grid size-[44px] place-items-center"
-              >
-                <span className="grid size-7 place-items-center rounded-full border-2 border-surface bg-ink text-surface">
-                  <Icon name="close" size={14} />
-                </span>
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <MainAction label="Read 3 screenshots" planned />
-    </ImportScreen>
   )
 }
 

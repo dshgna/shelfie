@@ -50,7 +50,12 @@ import {
   type WiredMethodId,
 } from './import-methods'
 import { PasteScreen, type PdfFile } from './PasteScreen'
-import { EmailScreen, ScreenshotsScreen, StoreScreen } from './PlannedScreens'
+import { EmailScreen, StoreScreen } from './PlannedScreens'
+import { prepareScreenshot as browserPrepare, type Prepare } from '../../lib/ai-import/images'
+import { readScreenshotWithApp } from '../../lib/ai-import/client'
+import type { ReadScreenshot } from '../../lib/ai-import/read'
+import { useScreenshots } from './screenshots'
+import { PhoneScreenshotsScreen, WebScreenshotsScreen } from './ScreenshotsScreens'
 import { useWebLayout } from './web-layout'
 import { readOrders } from './read-orders'
 import { additionsFor, rowsFromReply, type ReviewRow } from './review'
@@ -281,12 +286,17 @@ interface FillDialogProps {
   barcodeCache?: BarcodeCacheStore | undefined
   /** Looks one barcode up; the app's queued lookup unless a test gives one. */
   lookup?: (code: string) => Promise<LookupResult>
+  /** Upload screenshots: prepares a chosen file (the browser's canvas unless a test gives one). */
+  prepareScreenshot?: Prepare
+  /** Upload screenshots: reads one picture (the ai-import function unless a test gives one). */
+  readScreenshot?: ReadScreenshot
 }
 
 /** The import method's short name, for Review's Tell us (Scan, Paste and so on). */
 const METHOD_SHORT: Record<WiredMethodId, string> = {
   scan: 'Scan',
   paste: 'Paste',
+  screenshots: 'Screenshot',
   add: 'Add item',
 }
 
@@ -302,6 +312,8 @@ export function FillDialog({
   scanner: givenScanner,
   barcodeCache,
   lookup: givenLookup,
+  prepareScreenshot = browserPrepare,
+  readScreenshot = readScreenshotWithApp,
 }: FillDialogProps) {
   const wide = useWide()
   const web = useWebLayout()
@@ -461,6 +473,7 @@ export function FillDialog({
     setPasteText('')
     setPdfs([])
     setAdded([])
+    shots.clear()
     setStep('choose')
   }
 
@@ -468,7 +481,7 @@ export function FillDialog({
 
   const openScreen = (id: ImportMethodId) => {
     setScreen(id)
-    if (id === 'scan' || id === 'paste' || id === 'add') setMethod(id)
+    if (id === 'scan' || id === 'paste' || id === 'screenshots' || id === 'add') setMethod(id)
     setError('')
     setStep('import')
   }
@@ -519,6 +532,16 @@ export function FillDialog({
     setAdded([])
   }
 
+  // Upload screenshots: the pictures, read one at a time; their items go on like any screen's.
+  const finishLatest = useRef(finishScreen)
+  finishLatest.current = finishScreen
+  const shots = useScreenshots({
+    prepare: prepareScreenshot,
+    readOne: readScreenshot,
+    today,
+    onRows: (found) => finishLatest.current(found),
+  })
+
   /** Done's "Next: Add each item", when it was ticked with other methods. */
   const nextAdd = () => {
     setAddNext(false)
@@ -535,22 +558,33 @@ export function FillDialog({
     setError('')
     if (id === 'scan') setStep('scan')
     else if (id === 'paste') setStep('orders')
+    else if (id === 'screenshots') openScreen('screenshots')
     else onAddEach()
+  }
+
+  /** The phone's method row: another switched-on method (planned ones can't be pressed). */
+  const choosePhone = (id: ImportMethodId) => {
+    if (id === 'scan' || id === 'paste' || id === 'screenshots' || id === 'add') choose(id)
   }
 
   const phoneMethods = methodsFor(false, nowMethods)
   const webMethods = methodsFor(true, nowMethods)
   // Phone: the bar says where you are, with a back button (Review back to the method, Done to the
   // shelves). Web: the "Shelfie / Fill My Shelves" header on every step.
+  // The phone's import screens (Upload screenshots) have the bar too, back to Choose a method.
   const phoneTitle =
     step === 'review'
       ? `Review ${rows.length} item${rows.length === 1 ? '' : 's'}`
       : step === 'done'
         ? 'All done'
-        : null
+        : step === 'import' && !web
+          ? 'Fill my shelves'
+          : null
   const back = () => {
-    if (step === 'review')
-      setStep(method === 'scan' ? 'scan' : method === 'paste' ? 'orders' : 'choose')
+    if (step === 'review') {
+      if (method === 'screenshots') openScreen('screenshots')
+      else setStep(method === 'scan' ? 'scan' : method === 'paste' ? 'orders' : 'choose')
+    } else if (step === 'import') setStep('choose')
     else onClose()
   }
 
@@ -573,11 +607,17 @@ export function FillDialog({
             Fill my shelves
           </Heading>
           <div className="flex flex-none flex-col gap-3 px-4 pt-3 md:gap-4 md:px-8 md:pt-6">
-            {!wide && phoneTitle !== null ? (
+            {phoneTitle !== null && (!wide || (step === 'import' && !web)) ? (
               <div className="flex items-center gap-2.5">
                 <Button
                   onPress={back}
-                  aria-label={step === 'review' ? 'Back' : 'Back to my shelves'}
+                  aria-label={
+                    step === 'review'
+                      ? 'Back'
+                      : step === 'import'
+                        ? 'Back to Choose a method'
+                        : 'Back to my shelves'
+                  }
                   className={`grid size-[44px] flex-none place-items-center rounded-xl border border-edge bg-surface text-ink hover:bg-surface-2 ${FOCUS}`}
                 >
                   <svg
@@ -683,13 +723,23 @@ export function FillDialog({
                 onChoose={openScreen}
               />
             )}
-            {step === 'import' && screen === 'screenshots' && (
-              <ScreenshotsScreen
-                methods={webMethods}
-                headingRef={screenHeading}
-                onChoose={openScreen}
-              />
-            )}
+            {step === 'import' &&
+              screen === 'screenshots' &&
+              (web ? (
+                <WebScreenshotsScreen
+                  methods={webMethods}
+                  headingRef={screenHeading}
+                  shots={shots}
+                  onChoose={openScreen}
+                />
+              ) : (
+                <PhoneScreenshotsScreen
+                  methods={phoneMethods}
+                  headingRef={screenHeading}
+                  shots={shots}
+                  onChoose={choosePhone}
+                />
+              ))}
             {step === 'import' && screen === 'email' && (
               <EmailScreen methods={webMethods} headingRef={screenHeading} onChoose={openScreen} />
             )}

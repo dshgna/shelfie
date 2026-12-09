@@ -8,6 +8,21 @@ import { expect, test as base } from '@playwright/test'
 
 /** Open Food Facts and its sister databases, which no test may ever reach. */
 export const OPEN_FOOD_FACTS = /(^|\.)open(food|beauty|petfood|products)facts\.org$/
+/**
+ * The AI provider, which no test may ever reach: Upload screenshots goes through Shelfie's own
+ * ai-import function, and the app never contacts the provider itself.
+ */
+export const AI_PROVIDER = /(^|\.)(anthropic\.com|claude\.ai|claude\.com)$/
+
+/** A request the guard fails the test for: never-allowed hosts, then anything not allowed. */
+export function isForeign(url: string, origin: string, allowedOrigins: readonly string[]): boolean {
+  if (url.startsWith('data:') || url.startsWith('blob:')) return false
+  const parsed = new URL(url)
+  // Never allowed, whatever a test allows: the app must never contact Open Food Facts or the AI
+  // provider itself (barcode lookups and screenshots go through Shelfie's own functions).
+  if (OPEN_FOOD_FACTS.test(parsed.hostname) || AI_PROVIDER.test(parsed.hostname)) return true
+  return parsed.origin !== origin && !allowedOrigins.includes(parsed.origin)
+}
 
 export const test = base.extend<{ allowedOrigins: string[]; guard: undefined }>({
   allowedOrigins: [[], { option: true }],
@@ -19,12 +34,7 @@ export const test = base.extend<{ allowedOrigins: string[]; guard: undefined }>(
 
       context.on('request', (req) => {
         const url = req.url()
-        if (url.startsWith('data:') || url.startsWith('blob:')) return
-        const from = new URL(url).origin
-        // Never allowed, whatever a test allows: the app must never contact Open Food Facts
-        // itself (barcode lookups go through Shelfie's own barcode-lookup function).
-        if (OPEN_FOOD_FACTS.test(new URL(url).hostname)) foreign.push(url)
-        else if (from !== origin && !allowedOrigins.includes(from)) foreign.push(url)
+        if (isForeign(url, origin, allowedOrigins)) foreign.push(url)
       })
       context.on('console', (msg) => {
         if (/content security policy/i.test(msg.text())) violations.push(msg.text())

@@ -39,6 +39,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "1.13.0",
     "@axe-core/playwright": "^4.14.1",
     "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^8.6.3",

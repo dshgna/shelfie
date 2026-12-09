@@ -57,7 +57,7 @@ describe('Choose a method on the web', () => {
     const { dialog, user } = open()
     const continueButton = within(dialog).getByRole('button', { name: 'Continue' })
     expect((continueButton as HTMLButtonElement).disabled).toBe(true)
-    expect(box(dialog, 'Upload screenshots, Planned').disabled).toBe(true)
+    expect(box(dialog, 'Connect email, Planned').disabled).toBe(true)
 
     await user.click(box(dialog, 'Paste or upload orders'))
     expect(within(dialog).getByText('1 selected:')).toBeTruthy()
@@ -238,7 +238,6 @@ describe('the method row', () => {
     for (const [tile, title, action] of [
       ['Email, Planned', 'Connect email.', 'Read 12 order emails'],
       ['Store, Planned', 'Connect to a store.', 'Read 8 orders'],
-      ['Screenshot, Planned', 'Upload screenshots of your orders.', 'Read 3 screenshots'],
     ] as const) {
       await user.click(within(nav()).getByRole('button', { name: tile }))
       expect(within(dialog).getByRole('heading', { name: title })).toBe(document.activeElement)

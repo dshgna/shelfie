@@ -38,15 +38,19 @@ function open(nowMethods: ReadonlySet<WiredMethodId> = new Set()) {
 }
 
 describe('Choose a method', () => {
-  it('asks the question in visible text, and every card is Planned and aria-disabled (phone)', () => {
+  it('asks the question in visible text; every card but Upload screenshots is Planned and aria-disabled (phone)', () => {
     setWide(false)
     const { dialog, cards } = open()
     expect(within(dialog).getByText('How do you want to fill your shelves?')).toBeTruthy()
     expect(cards.map((card) => nameOf(card))).toEqual(
-      IMPORT_METHODS.map((method) => `${method.name}, Planned`),
+      IMPORT_METHODS.map((method) =>
+        method.id === 'screenshots' ? method.name : `${method.name}, Planned`,
+      ),
     )
     expect(cards).toHaveLength(6)
-    for (const card of cards) {
+    const shots = cards.find((card) => nameOf(card) === 'Upload screenshots')
+    expect(shots?.hasAttribute('aria-disabled')).toBe(false)
+    for (const card of cards.filter((card) => card !== shots)) {
       expect(card.getAttribute('aria-disabled')).toBe('true')
       expect(card.hasAttribute('disabled')).toBe(false) // still reachable
       expect(card.textContent).toContain('Planned')
@@ -64,12 +68,15 @@ describe('Choose a method', () => {
     const boxes = within(group).getAllByRole('checkbox')
     expect(boxes.map((box) => box.getAttribute('aria-label'))).toEqual([
       'Paste or upload orders, Planned',
-      'Upload screenshots, Planned',
+      'Upload screenshots',
       'Add each item, Planned',
       'Connect email, Planned',
       'Connect to a store, Planned',
     ])
-    for (const box of boxes) expect((box as HTMLInputElement).disabled).toBe(true)
+    for (const box of boxes) {
+      const shots = box.getAttribute('aria-label') === 'Upload screenshots'
+      expect((box as HTMLInputElement).disabled).toBe(!shots)
+    }
     const scan = dialog.querySelector('[data-phone-only]')
     expect(scan?.tagName).toBe('DIV')
     expect(scan?.querySelector('input, button')).toBeNull()
@@ -88,7 +95,9 @@ describe('Choose a method', () => {
     setWide(false)
     const user = userEvent.setup()
     const { cards, onAddEach, onClose, dialog } = open()
-    for (const card of cards) await user.click(card)
+    for (const card of cards.filter((card) => card.getAttribute('aria-disabled') === 'true')) {
+      await user.click(card)
+    }
     expect(onAddEach).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
     expect(within(dialog).getByText('How do you want to fill your shelves?')).toBeTruthy()

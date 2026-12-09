@@ -191,6 +191,56 @@ export function MethodRow({
   )
 }
 
+/**
+ * The phone method row (design 2c, phone): all six methods, small, the open one outlined. A
+ * planned method is greyed out, aria-disabled and does nothing (the phone has no screens for them).
+ */
+export function PhoneMethodRow({
+  methods,
+  current,
+  onChoose,
+}: {
+  methods: readonly ImportMethod[]
+  current: ImportMethodId
+  onChoose: (id: ImportMethodId) => void
+}) {
+  return (
+    <nav aria-label="Import method" className="flex-none">
+      <ul className="m-0 grid list-none grid-cols-6 gap-1 p-0">
+        {methods.map((method) => {
+          const open = method.id === current
+          const planned = method.status === 'planned'
+          return (
+            <li key={method.id} className="min-w-0">
+              <button
+                type="button"
+                aria-current={open ? 'page' : undefined}
+                aria-disabled={planned || undefined}
+                aria-label={planned ? `${method.short}, Planned` : method.short}
+                onClick={() => {
+                  if (!open && !planned) onChoose(method.id)
+                }}
+                className={`flex min-h-[56px] w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl bg-surface px-0.5 py-1.5 ${
+                  open ? 'border-2 border-accent' : 'border border-ink/15'
+                } ${planned ? 'cursor-default text-muted opacity-60' : 'text-ink'} ${FOCUS}`}
+              >
+                <MethodIcon name={method.icon} size={18} />
+                <span
+                  className={`max-w-full truncate text-[11px] leading-none ${
+                    open ? 'font-bold' : 'font-semibold'
+                  }`}
+                >
+                  {method.short}
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
+  )
+}
+
 /** The grey line with a tick that says what happens to what's sent. */
 export function PrivacyNote({ children }: { children: ReactNode }) {
   return (

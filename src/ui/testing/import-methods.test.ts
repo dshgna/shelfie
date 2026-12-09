@@ -13,8 +13,10 @@ import { seedExamplesForE2e, shouldSeedExamples } from '../seed'
 import { createMemoryItemRepository } from '../../storage/memory-repository'
 
 describe('the import methods', () => {
-  it('are all Planned until their features ship', () => {
-    expect(IMPORT_METHODS.every((method) => method.status === 'planned')).toBe(true)
+  it('are Planned until their features ship; Upload screenshots works in every build', () => {
+    expect(
+      IMPORT_METHODS.filter((method) => method.status === 'now').map((method) => method.id),
+    ).toEqual(['screenshots'])
   })
 
   it('have the design names, and never say "Coming soon"', () => {
@@ -29,7 +31,7 @@ describe('the import methods', () => {
     expect(JSON.stringify(IMPORT_METHODS)).not.toMatch(/coming soon|claude/i)
   })
 
-  it('only Scan, Paste and Add each item can be switched on (their screens exist)', () => {
+  it('only Scan, Paste, Upload screenshots and Add each item can be switched on (they work)', () => {
     // A 'now' status for a method without a screen does not type-check:
     // @ts-expect-error Connect email has no screen yet, so it can only be 'planned'.
     const email: ImportMethod = { ...IMPORT_METHODS[4], id: 'email', status: 'now' }
@@ -38,6 +40,7 @@ describe('the import methods', () => {
     expect(all.filter((method) => method.status === 'now').map((method) => method.id)).toEqual([
       'scan',
       'paste',
+      'screenshots',
       'add',
     ])
   })

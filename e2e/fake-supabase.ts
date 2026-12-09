@@ -48,7 +48,18 @@ export function userIdFor(email: string): string {
 export interface FakeSupabaseOptions {
   /** Sign-up answers without a session, as when Supabase asks for email confirmation. */
   confirmEmail?: boolean
+  /**
+   * The ai-import function's answer to its nth call (from 0): by default every screenshot reads
+   * as FAKE_SCREENSHOT_ITEMS. Return `{ status, body }` to answer otherwise (an error, say).
+   */
+  aiImport?: (call: number) => { status: number; body: unknown } | undefined
 }
+
+/** The ai-import function's invented answer for any screenshot. */
+export const FAKE_SCREENSHOT_ITEMS = [
+  { name: 'Invented Bamboo Toothbrush', brand: 'Pinecrest', size: '', count: 2 },
+  { name: 'Invented Lemon Washing-Up Liquid', brand: 'Brightwell', size: '500 ml', count: 1 },
+]
 
 export interface FakeCall {
   method: string
@@ -136,6 +147,7 @@ export async function fakeSupabase(
   options: FakeSupabaseOptions = {},
 ): Promise<FakeCall[]> {
   const calls: FakeCall[] = []
+  let aiImportCalls = 0
   await context.route(`${FAKE_SUPABASE_ORIGIN}/**`, async (route) => {
     const request = route.request()
     const url = new URL(request.url())
@@ -173,6 +185,12 @@ export async function fakeSupabase(
         const product = FAKE_PRODUCTS[code]
         return json(route, 200, product ?? { status: 'not_found' })
       }
+      case 'POST /functions/v1/ai-import': {
+        // The ai-import edge function, faked: every screenshot reads as the same invented items.
+        const answer = options.aiImport?.(aiImportCalls++)
+        if (answer) return json(route, answer.status, answer.body)
+        return json(route, 200, { status: 'ok', items: FAKE_SCREENSHOT_ITEMS })
+      }
       default:
         return route.abort()
     }
@@ -185,8 +203,12 @@ export async function fakeSupabase(
  * invented example items into the account's empty shelves (src/ui/seed.ts), so it opens on the
  * shelves. `path` can add the e2e build's switches, such as `/app/?methods=paste,add`.
  */
-export async function openSignedIn(page: Page, path = '/app/'): Promise<FakeCall[]> {
-  const calls = await fakeSupabase(page.context())
+export async function openSignedIn(
+  page: Page,
+  path = '/app/',
+  options: FakeSupabaseOptions = {},
+): Promise<FakeCall[]> {
+  const calls = await fakeSupabase(page.context(), options)
   await page.goto(path)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   const tab = page.getByRole('tab', { name: 'Sign in' })

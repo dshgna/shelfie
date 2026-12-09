@@ -96,6 +96,19 @@ const SCREENS: Screen[] = [
     primary: (page) => page.getByRole('button', { name: 'Close Fill my shelves' }),
   },
   {
+    name: 'Upload screenshots',
+    open: async (page) => {
+      await openSignedIn(page)
+      await page.getByRole('button', { name: 'Fill my shelves' }).click()
+      await page
+        .getByRole('dialog', { name: 'Fill my shelves' })
+        .getByRole('button', { name: 'Upload screenshots', exact: true })
+        .click()
+    },
+    // Read stays at the bottom of the screen's scrolling body.
+    primary: (page) => page.getByRole('button', { name: /^Read/ }),
+  },
+  {
     name: 'Item editor',
     open: async (page) => {
       await openSignedIn(page)

@@ -4,18 +4,20 @@
 // Every method is 'planned' until its feature ships: a planned method is greyed out, says
 // Planned, and can't be chosen (phone) or ticked (web). Switching one on is changing its status
 // here to 'now'. Only methods that work can be 'now' (the WiredMethodId type): Scan opens the
-// camera, Paste or upload orders the Orders step, Add each item the item editor (phone) or its
-// own screen (web). Upload screenshots, Connect email and Connect to a store have web screens
-// (design, 8 Dec 2026) reachable from the method row, but nothing on them works yet, so their
-// type allows only 'planned'.
+// camera, Paste or upload orders the Orders step, Upload screenshots its screen (read by the
+// ai-import function), Add each item the item editor (phone) or its own screen (web). Connect
+// email and Connect to a store have web screens (design, 8 Dec 2026) reachable from the method
+// row, but nothing on them works yet, so their type allows only 'planned'.
+//
+// Upload screenshots is on in every build (8 Dec 2026). The others stay Planned until they ship.
 //
 // Scan is on in the phone app only (Capacitor.isNativePlatform()): on the web, at any width, it
 // stays Planned and points to the app (owner, 28 Nov 2026).
 
 import { Capacitor } from '@capacitor/core'
 
-export type WiredMethodId = 'scan' | 'paste' | 'add'
-export type PlannedOnlyMethodId = 'screenshots' | 'email' | 'store'
+export type WiredMethodId = 'scan' | 'paste' | 'screenshots' | 'add'
+export type PlannedOnlyMethodId = 'email' | 'store'
 export type ImportMethodId = WiredMethodId | PlannedOnlyMethodId
 export type MethodStatus = 'now' | 'planned'
 export type MethodIcon = 'copy' | 'image' | 'pencil' | 'mail' | 'store' | 'camera'
@@ -65,7 +67,7 @@ export const IMPORT_METHODS: readonly ImportMethod[] = [
     line: 'Choose screenshots of your orders from Photos.',
     icon: 'image',
     phoneOnly: false,
-    status: 'planned',
+    status: 'now',
   },
   {
     id: 'add',
@@ -96,7 +98,7 @@ export const IMPORT_METHODS: readonly ImportMethod[] = [
   },
 ]
 
-const WIRED: readonly WiredMethodId[] = ['scan', 'paste', 'add']
+const WIRED: readonly WiredMethodId[] = ['scan', 'paste', 'screenshots', 'add']
 
 /** Methods on by themselves in this build: Scan in the phone app. */
 export function builtInMethods(native: boolean): Set<WiredMethodId> {

@@ -1,6 +1,7 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { FAKE_SUPABASE_ORIGIN, openSignedIn } from './fake-supabase'
 import { isWebLayout, openPaste, ordersBox } from './fill-helpers'
+import { expect, test } from './guard'
 
 // Fill my shelves, with the mock reader's invented rows: Oat Shampoo (tops up the example item),
 // Rice Water Toner, Gentle Gel Wash (unsure shelf), Lemon Washing-Up Liquid and Lavender Bath
@@ -11,6 +12,10 @@ import { isWebLayout, openPaste, ordersBox } from './fill-helpers'
 // project is the web layout (tick boxes and import screens, 8 Dec 2026), the phone project the
 // phone layout (fill-helpers.ts).
 const WITH_METHODS = '/app/?methods=paste,add'
+
+// Every test fails on a request to another origin (guard.ts); the fake Supabase is answered in
+// the browser.
+test.use({ allowedOrigins: [FAKE_SUPABASE_ORIGIN] })
 
 async function openFill(page: Page): Promise<Locator> {
   await openSignedIn(page, WITH_METHODS)
@@ -394,7 +399,6 @@ test.describe('the web layout', () => {
     const nav = dialog.getByRole('navigation', { name: 'Import method' })
     await expect(nav.getByRole('button')).toHaveCount(5)
     for (const [tile, title, action] of [
-      ['Screenshot, Planned', 'Upload screenshots of your orders.', 'Read 3 screenshots'],
       ['Email, Planned', 'Connect email.', 'Read 12 order emails'],
       ['Store, Planned', 'Connect to a store.', 'Read 8 orders'],
     ] as const) {
@@ -409,13 +413,7 @@ test.describe('the web layout', () => {
     const nav = () => dialog.getByRole('navigation', { name: 'Import method' })
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme })
-      for (const tile of [
-        'Screenshot, Planned',
-        'Add item',
-        'Email, Planned',
-        'Store, Planned',
-        'Paste',
-      ]) {
+      for (const tile of ['Screenshot', 'Add item', 'Email, Planned', 'Store, Planned', 'Paste']) {
         await nav().getByRole('button', { name: tile }).click()
         const sideways = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

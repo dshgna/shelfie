@@ -432,3 +432,7 @@ verify_jwt = false
 # Barcode lookup for the phone app: only signed-in Shelfie users may call it.
 [functions.barcode-lookup]
 verify_jwt = true
+
+# AI import (Upload screenshots): only signed-in Shelfie users may call it.
+[functions.ai-import]
+verify_jwt = true
