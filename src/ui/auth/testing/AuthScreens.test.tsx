@@ -8,7 +8,6 @@ import { AuthFailure } from '../../../auth/errors'
 import { AuthScreens } from '../AuthScreens'
 import { RESEND_AFTER_SECONDS } from '../CheckEmail'
 import { COPIED_FOR_MS } from '../PasswordTools'
-import { keepSignedInLabel } from '../SignIn'
 import { fakeAuthService, renderWithAuth, setWide } from './helpers'
 
 const EMAIL = 'person@example.test'
@@ -231,7 +230,7 @@ describe('Sign in', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Sign in to Shelfie' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Sign in' }).getAttribute('aria-selected')).toBe('true')
     const forgot = screen.getByRole('button', { name: 'Forgot password?' })
-    const checkbox = screen.getByRole('checkbox', { name: keepSignedInLabel(false) })
+    const checkbox = screen.getByRole('checkbox', { name: 'Keep me signed in' })
     expect((checkbox as HTMLInputElement).checked).toBe(true)
     // Phone order (28 Nov 2026): Forgot password?, then Sign in, then the checkbox under it.
     const signIn = screen.getByRole('button', { name: 'Sign in' })
@@ -244,11 +243,6 @@ describe('Sign in', () => {
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
     expect(field('Password').getAttribute('autocomplete')).toBe('current-password')
     expect(screen.queryByText(/Made for the bathroom cupboard/)).toBeNull()
-  })
-
-  it('labels the checkbox for the device it runs on', () => {
-    expect(keepSignedInLabel(false)).toBe('Keep me signed in on this device')
-    expect(keepSignedInLabel(true)).toBe('Keep me signed in on this phone')
   })
 
   it('signs in with the keep-signed-in choice', async () => {
@@ -395,6 +389,6 @@ describe('web layout', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Sign in' }))
     expect(screen.getByRole('heading', { name: 'Welcome Back' })).toBeTruthy()
-    expect(screen.getByRole('checkbox', { name: 'Keep me signed in on this device' })).toBeTruthy()
+    expect(screen.getByRole('checkbox', { name: 'Keep me signed in' })).toBeTruthy()
   })
 })

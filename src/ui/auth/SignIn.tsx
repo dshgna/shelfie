@@ -1,8 +1,8 @@
 // Sign in: the "Sign in" tab, on the phone entry page (PhoneEntry) and on the web card.
 // - Phone (design change, 28 Nov 2026): Email, Password (eye button), "Forgot password?" as a
 //   centred teal pill with a key icon (the shared pill style in styles.ts), the "Sign in" button,
-//   then "Keep me signed in on this phone", centred under it.
-// - Web card (unchanged): Email, Password, a row with "Keep me signed in" and the "Forgot
+//   then "Keep me signed in", centred under it.
+// - Web card: Email, Password, a row with "Keep me signed in" and the "Forgot
 //   password?" text link, "Sign in", then "New to Shelfie? Create an account".
 // The keyboard order follows the screen order, and Enter in the password field submits.
 // A wrong password and an unknown email always show the same message (errors.ts).
@@ -16,13 +16,6 @@ import { PasswordField } from './PasswordField'
 import { ICON, INLINE_LINK, PHONE_FORM_GAP, PILL, PILL_BUTTON, PRIMARY, TEXT_LINK } from './styles'
 import { useAuthSubmit } from './useAuthSubmit'
 import { currentPasswordError, emailError, summaryOf } from './validation'
-
-/** The checkbox label: "phone" in the iOS and Android apps (Capacitor), "device" on the web. */
-export function keepSignedInLabel(nativeApp: boolean): string {
-  return nativeApp ? 'Keep me signed in on this phone' : 'Keep me signed in on this device'
-}
-
-const isNativeApp = () => typeof window !== 'undefined' && 'Capacitor' in window
 
 export interface SignInProps {
   wide: boolean
@@ -67,7 +60,7 @@ export function SignIn({
     })
   }
 
-  const label = keepSignedInLabel(isNativeApp())
+  const label = 'Keep me signed in'
   const signInButton = (
     <Button type="submit" isDisabled={submit.pending} className={PRIMARY}>
       Sign in
