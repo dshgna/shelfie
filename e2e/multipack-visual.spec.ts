@@ -23,19 +23,9 @@ async function addMultipackAndCapture(page: Page, width: number, height: number,
 }
 
 test('capture 1280px multipack shelf', async ({ page }, testInfo) => {
-  await addMultipackAndCapture(
-    page,
-    1280,
-    900,
-    testInfo.outputPath('multipack-1280.png'),
-  )
+  await addMultipackAndCapture(page, 1280, 900, testInfo.outputPath('multipack-1280.png'))
 })
 
 test('capture 390px multipack shelf', async ({ page }, testInfo) => {
-  await addMultipackAndCapture(
-    page,
-    390,
-    844,
-    testInfo.outputPath('multipack-390.png'),
-  )
+  await addMultipackAndCapture(page, 390, 844, testInfo.outputPath('multipack-390.png'))
 })

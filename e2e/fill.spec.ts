@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises'
 import type { Locator, Page } from '@playwright/test'
 import { FAKE_SUPABASE_ORIGIN, openSignedIn } from './fake-supabase'
 import { isWebLayout, openPaste, ordersBox } from './fill-helpers'
@@ -460,4 +461,28 @@ test.describe('the web layout', () => {
       }
     }
   })
+})
+
+test('capture multipack review at 1280px', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 1080 })
+  const dialog = await openReview(page)
+  const pack = dialog.getByText(/Pack of 30 pieces/)
+  await expect(pack).toBeVisible()
+  await pack.scrollIntoViewIfNeeded()
+  await writeFile(
+    '/Users/dulshanig/.copilot/session-state/b710f3b6-70cb-47b1-9f96-8c5c66f95404/files/multipack-1280.png',
+    await page.screenshot({ fullPage: true }),
+  )
+})
+
+test('capture multipack review at 390px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const dialog = await openReview(page)
+  const pack = dialog.getByText(/Pack of 30 pieces/)
+  await expect(pack).toBeVisible()
+  await pack.scrollIntoViewIfNeeded()
+  await writeFile(
+    '/Users/dulshanig/.copilot/session-state/b710f3b6-70cb-47b1-9f96-8c5c66f95404/files/multipack-390.png',
+    await page.screenshot({ fullPage: true }),
+  )
 })
