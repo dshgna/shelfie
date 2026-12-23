@@ -56,7 +56,6 @@ function open(wide: boolean, answers: ReadResult[]) {
       householdId="household-example"
       today="2026-12-09"
       onClose={() => {}}
-      onAddEach={() => {}}
       nowMethods={new Set()}
       scanner={null}
       prepareScreenshot={prepare}

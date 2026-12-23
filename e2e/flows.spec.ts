@@ -36,23 +36,23 @@ async function openReview(page: Page): Promise<Locator> {
   return dialog
 }
 
-test('adds a new item through the item editor', async ({ page, isMobile }) => {
-  // The phone's Add each item opens the item editor; the web's has its own screen (fill.spec.ts).
+test('adds a new item through Add each item on the phone', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phone layout only')
   await openSignedIn(page, WITH_METHODS)
   await page.getByRole('button', { name: 'Fill my shelves' }).click()
   const fill = page.getByRole('dialog', { name: 'Fill my shelves' })
   await fill.getByRole('button', { name: 'Add each item' }).click()
 
-  const editor = page.getByRole('dialog', { name: 'Add Item' })
-  await expect(editor.getByRole('textbox', { name: 'Name' })).toBeFocused()
-  await editor.getByRole('textbox', { name: 'Name' }).fill('Bamboo Toothbrush')
-  await editor.getByRole('textbox', { name: 'Brand' }).fill('Pinecrest')
-  await editor.getByRole('textbox', { name: 'Count' }).fill('4')
-  await editor.getByRole('button', { name: /Shelf/ }).click()
-  await page.getByRole('option', { name: 'Dental' }).click()
-  await editor.getByRole('button', { name: 'Save item' }).click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const form = fill.getByRole('region', { name: 'Add an item' })
+  await expect(form.getByRole('heading', { name: 'Add an item' })).toBeFocused()
+  await form.getByRole('textbox', { name: 'Name' }).fill('Bamboo Toothbrush')
+  await form.getByRole('textbox', { name: 'Brand' }).fill('Pinecrest')
+  for (let n = 1; n < 4; n++) await form.getByRole('button', { name: /^One more/ }).click()
+  await expect(form.getByRole('radio', { name: 'Dental › Dental Care' })).toBeChecked()
+  await form.getByRole('button', { name: 'Add item' }).click()
+  await fill.getByRole('button', { name: 'Review 1 item' }).click()
+  await fill.getByRole('button', { name: 'Add 1 to my shelves' }).click()
+  await fill.getByRole('button', { name: 'See my shelves' }).click()
 
   const open = page.getByRole('button', { name: 'Open Bamboo Toothbrush to edit' })
   await expect(open).toBeVisible()
@@ -113,7 +113,7 @@ test('Fill my shelves: review, edit one row, mark a gift, add, and see the Done 
   const edit = dialog.getByRole('button', { name: 'Edit details of Rice Water Toner' })
   await edit.click()
   const editor = dialog.getByRole('group', { name: 'Details of Rice Water Toner' })
-  await editor.getByRole('textbox', { name: 'Count' }).fill('3')
+  await editor.getByRole('textbox', { name: 'Quantity' }).fill('3')
   await editor.getByRole('button', { name: 'Done' }).click()
   await expect(editor).toHaveCount(0)
   await expect(edit).toBeFocused()

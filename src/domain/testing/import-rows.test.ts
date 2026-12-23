@@ -125,8 +125,8 @@ describe('normRow', () => {
     { case: 'number as name', row: { name: 123 }, expected: { name: '123' }, codes: [] },
     {
       case: 'long name',
-      row: { name: 'x'.repeat(100) },
-      expected: { name: 'X' + 'x'.repeat(79) },
+      row: { name: 'x'.repeat(160) },
+      expected: { name: 'X' + 'x'.repeat(149) },
       codes: ['too-long'],
     },
     // Other text

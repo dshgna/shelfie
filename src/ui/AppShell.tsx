@@ -323,10 +323,6 @@ export function AppShell({
             // Back to the Fill my shelves button, also when it opened by itself on empty shelves.
             requestAnimationFrame(focusFillButton)
           }}
-          onAddEach={() => {
-            setFillOpen(false)
-            setEditorTarget({ kind: 'add', householdId })
-          }}
         />
       )}
       {editorTarget && (

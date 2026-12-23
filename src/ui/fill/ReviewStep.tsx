@@ -205,7 +205,7 @@ function RowEditor({
           maxLength={MAX_LENGTH.size}
         />
         <Field
-          label="Count"
+          label="Quantity"
           value={values.count}
           onChange={(count) => set({ count })}
           error={errors.fields.count}

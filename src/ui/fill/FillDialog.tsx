@@ -6,12 +6,11 @@
 // component's state only, so closing the dialog discards them. Adding saves through
 // ItemRepository, each row as an item (new or topped up) with a purchase record.
 //
-// Phone (below 768px): one tap on Choose a method opens a method (Scan, the Orders step, or the
-// item editor for Add each item). Web (768px and up): methods are ticked, and Continue runs them
-// in order (runOrder) through their screens into one Review; Add each item runs last, from Done's
-// "Next: Add each item". The method row on each screen switches to another method's screen.
-// Review is in ReviewStep.tsx, Done in DoneStep.tsx, the camera in ScanStep.tsx, the web screens
-// in PasteScreen.tsx, AddItemsScreen.tsx and PlannedScreens.tsx.
+// Phone (below 768px): one tap opens a method screen. Web (768px and up): methods are ticked, and
+// Continue runs them in order (runOrder) through their screens into one Review; Add each item runs
+// last, from Done's "Next: Add each item". Review is in ReviewStep.tsx, Done in DoneStep.tsx, the
+// camera in ScanStep.tsx, and import screens in PasteScreen.tsx, AddItemsScreen.tsx and
+// PlannedScreens.tsx.
 
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -64,6 +63,7 @@ import type { LookupResult } from '../../lib/barcode/lookup'
 import { rowFromScan, type ScannedCode } from '../../lib/barcode/rows'
 import { scannerForBuild, type BarcodeScannerService } from '../../lib/scanner'
 import { createMemoryBarcodeCache, type BarcodeCacheStore } from '../../storage/barcode-cache'
+import { mockProductLinkReader, type ProductLinkReader } from '../../lib/product-link/reader'
 import { ReviewStep } from './ReviewStep'
 import { ScanStep } from './ScanStep'
 
@@ -136,7 +136,7 @@ function Steps({ step }: { step: Step }) {
             aria-hidden="true"
             className={`grid size-[26px] flex-none place-items-center rounded-full border text-xs font-semibold md:size-6 md:font-bold ${
               index === at
-                ? 'border-2 border-accent bg-cream text-accent'
+                ? 'border-2 border-accent bg-accent/12 text-accent'
                 : index < at
                   ? 'border-accent bg-accent text-surface'
                   : 'border-edge bg-surface text-muted'
@@ -276,8 +276,6 @@ interface FillDialogProps {
   householdId: string
   today: IsoDate
   onClose: () => void
-  /** "Add each item": close this and open the item editor to add one. */
-  onAddEach: () => void
   /** Methods switched on (Scan in the phone app; import-methods.ts). */
   nowMethods?: ReadonlySet<WiredMethodId>
   /** The barcode scanner: the phone's camera in the app, none on the web (lib/scanner). */
@@ -290,6 +288,8 @@ interface FillDialogProps {
   prepareScreenshot?: Prepare
   /** Upload screenshots: reads one picture (the ai-import function unless a test gives one). */
   readScreenshot?: ReadScreenshot
+  /** Reads a product URL only; the current implementation is a local invented-data mock. */
+  productLinkReader?: ProductLinkReader
 }
 
 /** The import method's short name, for Review's Tell us (Scan, Paste and so on). */
@@ -307,13 +307,13 @@ export function FillDialog({
   householdId,
   today,
   onClose,
-  onAddEach,
   nowMethods: requestedMethods = currentMethodOverrides(),
   scanner: givenScanner,
   barcodeCache,
   lookup: givenLookup,
   prepareScreenshot = browserPrepare,
   readScreenshot = readScreenshotWithApp,
+  productLinkReader = mockProductLinkReader,
 }: FillDialogProps) {
   const wide = useWide()
   const web = useWebLayout()
@@ -559,7 +559,7 @@ export function FillDialog({
     if (id === 'scan') setStep('scan')
     else if (id === 'paste') setStep('orders')
     else if (id === 'screenshots') openScreen('screenshots')
-    else onAddEach()
+    else openScreen('add')
   }
 
   /** The phone's method row: another switched-on method (planned ones can't be pressed). */
@@ -583,6 +583,7 @@ export function FillDialog({
   const back = () => {
     if (step === 'review') {
       if (method === 'screenshots') openScreen('screenshots')
+      else if (method === 'add') openScreen('add')
       else setStep(method === 'scan' ? 'scan' : method === 'paste' ? 'orders' : 'choose')
     } else if (step === 'import') setStep('choose')
     else onClose()
@@ -606,7 +607,7 @@ export function FillDialog({
           <Heading slot="title" className="sr-only">
             Fill my shelves
           </Heading>
-          <div className="flex flex-none flex-col gap-3 px-4 pt-3 md:gap-4 md:px-8 md:pt-6">
+          <div className="flex flex-none flex-col gap-3 px-4 pt-3 md:gap-4 md:px-[5vw] md:pt-6">
             {phoneTitle !== null && (!wide || (step === 'import' && !web)) ? (
               <div className="flex items-center gap-2.5">
                 <Button
@@ -681,7 +682,7 @@ export function FillDialog({
           </div>
           <div
             data-scroll-region
-            className={`relative flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3 pb-4 md:px-8 md:pt-4 ${
+            className={`relative flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3 pb-4 md:px-[5vw] md:pt-4 ${
               step === 'choose' || step === 'done' || step === 'import' ? 'md:pb-8' : ''
             }`}
           >
@@ -715,12 +716,15 @@ export function FillDialog({
             )}
             {step === 'import' && screen === 'add' && (
               <AddItemsScreen
-                methods={webMethods}
+                methods={web ? webMethods : phoneMethods}
+                web={web}
                 headingRef={screenHeading}
+                today={today}
                 items={added}
                 onItems={setAdded}
                 onReview={reviewAdded}
-                onChoose={openScreen}
+                onChoose={web ? openScreen : choosePhone}
+                reader={productLinkReader}
               />
             )}
             {step === 'import' &&
@@ -748,7 +752,10 @@ export function FillDialog({
             )}
             {step === 'orders' && (
               <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
-                <OrdersStep onRead={(text) => void read(text)} onAddEach={onAddEach} />
+                <OrdersStep
+                  onRead={(text) => void read(text)}
+                  onAddEach={() => openScreen('add')}
+                />
               </div>
             )}
             {step === 'review' && (

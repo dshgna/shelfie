@@ -30,7 +30,7 @@ import { isSafeLink, type IssueCode, type ValidationIssue } from './validate'
  * for unit the prototype's "name the unit" box (maxlength 20).
  */
 export const TEXT_LIMITS = {
-  name: 80,
+  name: 150,
   brand: 60,
   size: 30,
   unit: 20,
@@ -86,7 +86,7 @@ export interface Shelf {
 
 /** One cleaned import row. Prototype review row, without its UI state (`inc`, `match`). */
 export interface ImportDraft {
-  /** Title Case, at most 80 characters, never ''. Not trimmed (prototype). */
+  /** Title Case, at most 150 characters, never ''. Not trimmed (prototype). */
   name: string
   /** '' when not known. */
   brand: string

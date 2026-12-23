@@ -15,8 +15,8 @@ import { PASTE_LINE, PASTE_PRIVACY, PASTE_TITLE } from '../PasteScreen'
 
 afterEach(() => setWide(false))
 
-function open(now: readonly WiredMethodId[] = ['paste', 'add']) {
-  setWide(true)
+function open(now: readonly WiredMethodId[] = ['paste', 'add'], wide = true) {
+  setWide(wide)
   const repository = createMemoryItemRepository({ now: () => '2026-12-08T09:00:00.000Z' })
   render(
     <FillDialog
@@ -25,7 +25,6 @@ function open(now: readonly WiredMethodId[] = ['paste', 'add']) {
       householdId="household-example"
       today="2026-12-08"
       onClose={() => {}}
-      onAddEach={() => {}}
       nowMethods={new Set(now)}
       scanner={null}
     />,
@@ -48,11 +47,29 @@ async function addItem(
   dialog: HTMLElement,
   name: string,
 ) {
-  await user.type(within(dialog).getByRole('textbox', { name: 'What is it?' }), name)
+  await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), name)
   await user.click(addButton(dialog))
 }
 
 describe('Choose a method on the web', () => {
+  it('uses the method-row accent tint for the current-step circle', async () => {
+    const { dialog } = open()
+    const currentStep = within(dialog)
+      .getByRole('list', { name: 'Steps' })
+      .querySelector('li[aria-current="step"] span')
+    expect(currentStep?.className).toContain('bg-accent/12')
+    expect(currentStep?.className).not.toContain('bg-cream')
+  })
+
+  it('uses the same current-step tint on the phone', async () => {
+    const { dialog } = open(['add'], false)
+    const currentStep = within(dialog)
+      .getByRole('list', { name: 'Steps' })
+      .querySelector('li[aria-current="step"] span')
+    expect(currentStep?.className).toContain('bg-accent/12')
+    expect(currentStep?.className).not.toContain('bg-cream')
+  })
+
   it('ticks only methods that are on, says what is ticked, and enables Continue', async () => {
     const { dialog, user } = open()
     const continueButton = within(dialog).getByRole('button', { name: 'Continue' })
@@ -166,7 +183,7 @@ describe('Paste or upload orders', () => {
 
 describe('Add each item', () => {
   async function openAdd() {
-    const view = open()
+    const view = open(['add'])
     await view.user.click(box(view.dialog, 'Add each item'))
     await view.user.click(within(view.dialog).getByRole('button', { name: 'Continue' }))
     return view
@@ -176,7 +193,7 @@ describe('Add each item', () => {
     const { dialog, user } = await openAdd()
     expect(within(dialog).getByText("Type a name and I'll suggest a shelf.")).toBeTruthy()
     await user.type(
-      within(dialog).getByRole('textbox', { name: 'What is it?' }),
+      within(dialog).getByRole('textbox', { name: 'Name' }),
       'Calm Leaf Soothing Toner',
     )
     const shelves = within(dialog).getByRole('radiogroup', { name: 'Shelf' })
@@ -191,7 +208,7 @@ describe('Add each item', () => {
     await act(async () => {
       await new Promise((resolve) => requestAnimationFrame(resolve))
     })
-    expect(within(dialog).getByRole('button', { name: /Choose a shelf/ })).toBe(
+    expect(within(dialog).getByRole('textbox', { name: 'Other shelf' })).toBe(
       document.activeElement,
     )
   })
@@ -200,8 +217,17 @@ describe('Add each item', () => {
     const { dialog, user } = await openAdd()
     const review = () =>
       within(dialog).getByRole('button', { name: /^Review \d+ items?$/ }) as HTMLButtonElement
-    expect(review().disabled).toBe(true)
+    expect(within(dialog).getByRole('textbox', { name: 'Name' })).toBeTruthy()
+    const quantity = within(dialog).getByRole('textbox', { name: 'Quantity' })
+    expect(quantity).toBeTruthy()
+    expect(
+      (within(dialog).getByRole('button', { name: /^One fewer/ }) as HTMLButtonElement).disabled,
+    ).toBe(true)
+    expect(review().disabled).toBe(false)
 
+    await user.click(review())
+    expect(within(dialog).getByText('Add at least one item to review.')).toBeTruthy()
+    expect(within(dialog).getByRole('textbox', { name: 'Name' })).toBe(document.activeElement)
     await user.click(addButton(dialog))
     expect(within(dialog).getByText(NAME_NEEDED)).toBeTruthy()
 
@@ -209,9 +235,7 @@ describe('Add each item', () => {
     await user.type(within(dialog).getByRole('textbox', { name: 'Size' }), '200 ml')
     await user.click(within(dialog).getByRole('button', { name: /^One more/ }))
     await addItem(user, dialog, 'Rice Toner')
-    expect(within(dialog).getByRole('textbox', { name: 'What is it?' })).toBe(
-      document.activeElement,
-    )
+    expect(within(dialog).getByRole('textbox', { name: 'Name' })).toBe(document.activeElement)
     await addItem(user, dialog, 'Candle')
 
     expect(within(dialog).getByRole('heading', { name: 'Added so Far (2)' })).toBeTruthy()
@@ -224,6 +248,10 @@ describe('Add each item', () => {
     expect(within(dialog).getByRole('heading', { name: 'Added so Far (1)' })).toBeTruthy()
     await user.click(review())
     expect(await within(dialog).findByRole('heading', { name: 'Review 1 Item' })).toBeTruthy()
+    await user.click(within(dialog).getByRole('button', { name: 'Edit details of Rice Toner' }))
+    const editor = within(dialog).getByRole('group', { name: 'Details of Rice Toner' })
+    expect(within(editor).getByLabelText('Name')).toBeTruthy()
+    expect(within(editor).getByLabelText('Quantity')).toBeTruthy()
   })
 })
 

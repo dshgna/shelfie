@@ -19,7 +19,6 @@ function nameOf(button: Element): string {
 
 function open(nowMethods: ReadonlySet<WiredMethodId> = new Set()) {
   const onClose = vi.fn()
-  const onAddEach = vi.fn()
   render(
     <FillDialog
       repository={createMemoryItemRepository({ now: () => '2026-11-28T09:00:00.000Z' })}
@@ -27,14 +26,13 @@ function open(nowMethods: ReadonlySet<WiredMethodId> = new Set()) {
       householdId="household-example"
       today="2026-11-28"
       onClose={onClose}
-      onAddEach={onAddEach}
       nowMethods={nowMethods}
     />,
   )
   const dialog = screen.getByRole('dialog', { name: 'Fill my shelves' })
   // The method cards: the only buttons with a description (Close has none).
   const cards = [...dialog.querySelectorAll<HTMLButtonElement>('button[aria-describedby]')]
-  return { dialog, cards, onClose, onAddEach }
+  return { dialog, cards, onClose }
 }
 
 describe('Choose a method', () => {
@@ -94,25 +92,22 @@ describe('Choose a method', () => {
   it('pressing a Planned card does nothing (phone)', async () => {
     setWide(false)
     const user = userEvent.setup()
-    const { cards, onAddEach, onClose, dialog } = open()
+    const { cards, onClose, dialog } = open()
     for (const card of cards.filter((card) => card.getAttribute('aria-disabled') === 'true')) {
       await user.click(card)
     }
-    expect(onAddEach).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
     expect(within(dialog).getByText('How do you want to fill your shelves?')).toBeTruthy()
   })
 
-  it('a method switched on is pressable on the phone: Add each item calls its handler, Paste opens Orders', async () => {
+  it('a method switched on opens its screen on the phone', async () => {
     setWide(false)
     const user = userEvent.setup()
-    const { onAddEach, dialog } = open(new Set<WiredMethodId>(['paste', 'add']))
+    const { dialog } = open(new Set<WiredMethodId>(['paste', 'add']))
     const add = within(dialog).getByRole('button', { name: 'Add each item' })
     expect(add.hasAttribute('aria-disabled')).toBe(false)
     await user.click(add)
-    expect(onAddEach).toHaveBeenCalledTimes(1)
-    await user.click(within(dialog).getByRole('button', { name: 'Paste or upload orders' }))
-    expect(within(dialog).getByLabelText('Order text')).toBeTruthy()
+    expect(within(dialog).getByRole('region', { name: 'Add an item' })).toBeTruthy()
   })
 
   it('Close is always there', () => {

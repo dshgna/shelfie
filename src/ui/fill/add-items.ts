@@ -7,7 +7,7 @@ import type { IsoDate } from '../../domain/dates'
 import { FALLBACK_SHELF, type Shelf } from '../../domain/import-rows'
 import { CATEGORY_LABELS } from '../shelf-view'
 
-/** Fewest and most of one item, as the How many stepper allows. */
+/** Fewest and most of one item, as the Quantity stepper allows. */
 export const MIN_HOW_MANY = 1
 export const MAX_HOW_MANY = 99
 
@@ -18,6 +18,7 @@ export interface AddedItem {
   brand: string
   size: string
   count: number
+  boughtAt: IsoDate
   shelf: Shelf
   /** Shelfie suggested the shelf from the name, or the person picked it: no need to check it. */
   sure: boolean
@@ -50,7 +51,7 @@ export function rawRow(item: AddedItem, today: IsoDate): Record<string, unknown>
     brand: item.brand.trim(),
     size: item.size.trim(),
     count: item.count,
-    date: today,
+    date: item.boughtAt || today,
     status: 'delivered',
     cat: item.shelf.category,
     sub: item.shelf.group,
@@ -59,7 +60,7 @@ export function rawRow(item: AddedItem, today: IsoDate): Record<string, unknown>
   }
 }
 
-/** Keeps How many between 1 and 99, whole. */
+/** Keeps Quantity between 1 and 99, whole. */
 export function clampHowMany(value: number): number {
   if (!Number.isFinite(value)) return MIN_HOW_MANY
   return Math.min(MAX_HOW_MANY, Math.max(MIN_HOW_MANY, Math.round(value)))

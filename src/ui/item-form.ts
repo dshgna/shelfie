@@ -44,7 +44,7 @@ export interface FormErrors {
 }
 
 /** The prototype's limits on how much can be typed (its maxlength attributes). */
-export const MAX_LENGTH = { name: 80, brand: 60, size: 30 } as const
+export const MAX_LENGTH = { name: 150, brand: 60, size: 30 } as const
 
 /** The unit a new item starts with: the prototype's form default. */
 const NEW_UNIT: Unit = 'bottle'

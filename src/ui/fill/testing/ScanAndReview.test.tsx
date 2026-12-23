@@ -68,7 +68,6 @@ function open({
       householdId="household-example"
       today="2026-11-28"
       onClose={() => {}}
-      onAddEach={() => {}}
       nowMethods={now}
       scanner={scanner}
       lookup={lookup}

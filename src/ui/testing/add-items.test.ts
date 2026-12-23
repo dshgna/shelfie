@@ -20,6 +20,7 @@ const toner: AddedItem = {
   brand: 'Fernleaf',
   size: '200 ml',
   count: 2,
+  boughtAt: '2026-12-08',
   shelf: { category: 'skincare', group: 'Step 3 · Toner' },
   sure: true,
 }

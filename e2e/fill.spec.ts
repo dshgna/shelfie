@@ -125,18 +125,18 @@ test('the editor has the eight fields, checks them, and Done returns focus', asy
   const edit = dialog.getByRole('button', { name: 'Edit details of Lemon Washing-Up Liquid' })
   await edit.click()
   const editor = dialog.getByRole('group', { name: 'Details of Lemon Washing-Up Liquid' })
-  for (const name of ['Name', 'Brand', 'Size', 'Count', 'Bought', 'Days one lasts']) {
+  for (const name of ['Name', 'Brand', 'Size', 'Quantity', 'Bought', 'Days one lasts']) {
     await expect(editor.getByRole('textbox', { name })).toBeVisible()
   }
   await expect(editor.getByRole('button', { name: /Shelf/ })).toBeVisible()
   await expect(editor.getByRole('button', { name: /Group/ })).toBeVisible()
 
-  await editor.getByRole('textbox', { name: 'Count' }).fill('0')
+  await editor.getByRole('textbox', { name: 'Quantity' }).fill('0')
   await editor.getByRole('button', { name: 'Done' }).click()
   await expect(editor.getByText('This must be a whole number, 1 or more.')).toBeVisible()
-  expect(await focusedLabel(page)).toBe('Count')
+  expect(await focusedLabel(page)).toBe('Quantity')
 
-  await editor.getByRole('textbox', { name: 'Count' }).fill('4')
+  await editor.getByRole('textbox', { name: 'Quantity' }).fill('4')
   await editor.getByRole('button', { name: 'Done' }).click()
   await expect(editor).toHaveCount(0)
   await expect(edit).toBeFocused()
@@ -235,12 +235,57 @@ test('closing the dialog discards the review', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Open Rice Water Toner to edit' })).toHaveCount(0)
 })
 
-test('Add each item opens the item editor', async ({ page, isMobile }) => {
+test('Add each item opens its Add and Review screen on the phone', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'the phone layout')
-  const dialog = await openFill(page)
-  await dialog.getByText('Add each item', { exact: true }).click()
-  await dialog.getByRole('button', { name: 'Add an item' }).click()
-  await expect(page.getByRole('dialog', { name: 'Add Item' })).toBeVisible()
+  await openSignedIn(page, WITH_METHODS)
+  await page.getByRole('button', { name: 'Fill my shelves' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Fill my shelves' })
+  await dialog.getByRole('button', { name: 'Add each item' }).click()
+  const form = dialog.getByRole('region', { name: 'Add an item' })
+  await expect(form).toBeVisible()
+  await expect(form.getByRole('textbox', { name: 'Product link (optional)' })).toBeVisible()
+  await expect(
+    form.getByText(
+      'Links are sent to Shelfie to read the page. Shelfie keeps only the item details.',
+    ),
+  ).toBeVisible()
+})
+
+test('Read link fills invented details through the local reader', async ({ page }) => {
+  await openSignedIn(page, WITH_METHODS)
+  await page.getByRole('button', { name: 'Fill my shelves' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Fill my shelves' })
+  if (isWebLayout(page)) {
+    await dialog.getByRole('checkbox', { name: 'Add each item' }).check({ force: true })
+    await dialog.getByRole('button', { name: 'Continue' }).click()
+  } else {
+    await dialog.getByRole('button', { name: 'Add each item' }).click()
+  }
+  const form = dialog.getByRole('region', { name: 'Add an item' })
+  const link = form.getByRole('textbox', { name: 'Product link (optional)' })
+  await link.fill('https://shop.example/product/1?utm_source=mail&gclid=tracking')
+  await form.getByRole('button', { name: 'Read link' }).click()
+  await expect(form.getByRole('textbox', { name: 'Name' })).toHaveValue('Calm Leaf Toner')
+  await expect(form.getByRole('textbox', { name: 'Brand' })).toHaveValue('Meadowbrook')
+  await expect(form.getByText('Filled in from Green Grove')).toBeVisible()
+  await expect(link).toHaveValue('')
+})
+
+test('web Fill screens have 5% side margins at 1280px', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the web layout')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openSignedIn(page, WITH_METHODS)
+  await page.getByRole('button', { name: 'Fill my shelves' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Fill my shelves' })
+  const steps = await dialog.getByRole('list', { name: 'Steps' }).boundingBox()
+  expect(steps?.x).toBeCloseTo(64, 0)
+  expect((steps?.x ?? 0) + (steps?.width ?? 0)).toBeCloseTo(1216, 0)
+
+  await dialog.getByRole('checkbox', { name: 'Add each item' }).check({ force: true })
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+  const form = await dialog.getByRole('region', { name: 'Add an item' }).boundingBox()
+  expect(form?.x).toBeCloseTo(64, 0)
+  expect((form?.x ?? 0) + (form?.width ?? 0)).toBeCloseTo(1216, 0)
 })
 
 test('the whole flow stays on our origin, with 44px controls and no native pop-ups', async ({
@@ -353,7 +398,7 @@ test.describe('the web layout', () => {
     await dialog.getByRole('button', { name: 'Next: Add each item' }).click()
     await expect(dialog.getByRole('heading', { name: 'Add each item.' })).toBeFocused()
     const form = dialog.getByRole('region', { name: 'Add an item' })
-    await form.getByRole('textbox', { name: 'What is it?' }).fill('Calm Leaf Soothing Toner')
+    await form.getByRole('textbox', { name: 'Name' }).fill('Calm Leaf Soothing Toner')
     await expect(form.getByRole('radio', { name: 'Skincare › Toner' })).toBeChecked()
     await expect(form.getByRole('radio', { name: 'Skincare › Essence' })).not.toBeChecked()
     await form.getByRole('textbox', { name: 'Brand' }).fill('Fernleaf')
