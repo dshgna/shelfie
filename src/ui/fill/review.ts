@@ -14,7 +14,7 @@ import {
 } from '../../domain/item'
 import { isValidRecordQuantity, type ItemPurchaseRecord } from '../../domain/item-purchase-record'
 import { findMatch, normRow, type ImportDraft, type Shelf } from '../../domain/import-rows'
-import { DEFAULT_SHARE } from '../../domain/status'
+import { DEFAULT_SHARE, piecesLeft as itemPiecesLeft } from '../../domain/status'
 import { calcStock, type StockEstimate } from '../../domain/stock'
 import { guessDays } from '../../domain/typical'
 import { normalizeItem, validateItem } from '../../domain/validate'
@@ -54,7 +54,16 @@ export function typicalLife(row: ReviewRow): number {
 export function estimate(row: ReviewRow, today: IsoDate): StockEstimate {
   const { quantity, boughtAt, size, unit, name, category } = row.draft
   return calcStock(
-    { quantity, boughtAt, size, unit, name, category, lifeDays: row.lifeOverride },
+    {
+      quantity,
+      boughtAt,
+      size,
+      unit,
+      name,
+      category,
+      lifeDays: row.lifeOverride,
+      packSize: row.draft.packSize,
+    },
     today,
   )
 }
@@ -72,9 +81,14 @@ export function matchFor(row: ReviewRow, items: readonly Item[]): Item | undefin
 /** "All 2 unused so far", "About 1 of 2 left" or "Probably all used up" (prototype estText). */
 export function estimateText(row: ReviewRow, today: IsoDate): string {
   const { left } = estimate(row, today)
-  const count = row.draft.quantity
-  if (left === count) return count === 1 ? 'Unused so far' : `All ${count} unused so far`
-  return left > 0 ? `About ${left} of ${count} left` : 'Probably all used up'
+  const count = row.draft.quantity * (row.draft.packSize ?? 1)
+  if (left === count) {
+    if (row.draft.packSize !== undefined) return `All ${count} pieces unused so far`
+    return count === 1 ? 'Unused so far' : `All ${count} unused so far`
+  }
+  return left > 0
+    ? `About ${left} of ${count}${row.draft.packSize === undefined ? '' : ' pieces'} left`
+    : 'Probably all used up'
 }
 
 /**
@@ -106,6 +120,7 @@ export function editorValues(row: ReviewRow, today: IsoDate): FormValues {
     ecoFriendly: false,
     rooms: [],
     count: String(draft.quantity),
+    packSize: draft.packSize === undefined ? '' : String(draft.packSize),
     bought: draft.boughtAt,
     category: draft.category,
     group: draft.group,
@@ -126,6 +141,7 @@ export function applyEdit(row: ReviewRow, values: FormValues, today: IsoDate): E
   const errors: FormErrors = { fields: {}, other: [] }
   const name = values.name.trim()
   const count = values.count.trim() === '' ? Number.NaN : Number(values.count)
+  const packSize = values.packSize.trim() === '' ? undefined : Number(values.packSize)
   const bought = values.bought.trim() === '' ? today : values.bought.trim()
   const days = values.days.trim() === '' ? undefined : Number(values.days)
 
@@ -134,6 +150,14 @@ export function applyEdit(row: ReviewRow, values: FormValues, today: IsoDate): E
   )
   if (nameIssue) errors.fields.name = nameIssue.message
   if (!isValidRecordQuantity(count)) errors.fields.count = 'This must be a whole number, 1 or more.'
+  if (
+    values.packSize.trim() !== '' &&
+    (packSize === undefined || !Number.isSafeInteger(packSize) || packSize < 1)
+  ) {
+    errors.fields.packSize = 'Pack of must be a whole number, 1 or more.'
+  } else if (packSize !== undefined && !Number.isSafeInteger(count * packSize)) {
+    errors.fields.packSize = 'The total number of pieces is too large.'
+  }
   if (!isValidIsoDate(bought)) {
     errors.fields.bought = 'This must be a real date written as YYYY-MM-DD, for example 2026-11-14.'
   }
@@ -156,6 +180,8 @@ export function applyEdit(row: ReviewRow, values: FormValues, today: IsoDate): E
     category: values.category,
     group: values.group || 'Other',
   }
+  if (packSize !== undefined) draft.packSize = packSize
+  else delete draft.packSize
   const next: ReviewRow = { ...row, draft }
   const shown = estimate(row, today).lifeDays
   if (days === undefined || days === 0) delete next.lifeOverride
@@ -236,12 +262,21 @@ export function additionsFor(
     const match = findMatch(draft, [...working.values()])
     let item: Omit<Item, 'updatedAt'>
     if (match) {
-      const wasOut = match.quantity <= 0
-      item = { ...match, quantity: match.quantity + stock.left }
+      const packed = draft.packSize !== undefined
+      const wasOut = packed ? itemPiecesLeft(match, today) <= 0 : match.quantity <= 0
+      item = packed
+        ? {
+            ...match,
+            quantity: match.quantity + draft.quantity,
+            piecesLeft: itemPiecesLeft(match, today) + stock.left,
+          }
+        : { ...match, quantity: match.quantity + stock.left }
       if (!match.link && draft.link) item.link = draft.link
       delete (item as Partial<Item>).updatedAt
       if (!(match.lifeDays !== undefined && match.lifeDays > 0)) item.lifeDays = stock.lifeDays
-      if (stock.left > 0 && stock.startedOn !== undefined && (wasOut || !match.startedOn)) {
+      if (packed && stock.left > 0) {
+        item.startedOn = today
+      } else if (stock.left > 0 && stock.startedOn !== undefined && (wasOut || !match.startedOn)) {
         item.startedOn = stock.startedOn
       }
     } else {
@@ -255,7 +290,7 @@ export function additionsFor(
         category: draft.category,
         group: draft.group,
         location: '',
-        quantity: stock.left,
+        quantity: draft.packSize === undefined ? stock.left : draft.quantity,
         unit: draft.unit,
         size: draft.size,
         ecoFriendly: false,
@@ -267,7 +302,11 @@ export function additionsFor(
         isExample: false,
         deleted: false,
       }
-      if (stock.startedOn !== undefined) item.startedOn = stock.startedOn
+      if (draft.packSize !== undefined) {
+        item.packSize = draft.packSize
+        item.piecesLeft = stock.left
+        if (stock.left > 0) item.startedOn = today
+      } else if (stock.startedOn !== undefined) item.startedOn = stock.startedOn
       if (draft.link !== undefined) item.link = draft.link
     }
     const normalized = normalizeItem(item)
@@ -286,6 +325,7 @@ export function additionsFor(
         id: ids.purchase(),
         itemId: normalized.id,
         quantity: draft.quantity,
+        ...(draft.packSize !== undefined ? { packSize: draft.packSize } : {}),
         size: draft.size,
         unit: draft.unit,
         boughtAt: draft.boughtAt,

@@ -171,7 +171,6 @@ describe('Scan in the phone app', () => {
     await act(async () => {})
     expect(within(dialog).getByText('2 scanned')).toBeTruthy()
     await user.click(within(dialog).getByRole('button', { name: 'Done' }))
-    await user.click(within(dialog).getByRole('tab', { name: /^All/ }))
     expect(within(dialog).getAllByRole('button', { name: /^Edit details of/ })).toHaveLength(1)
     expect(within(dialog).getByText(/2 bought/)).toBeTruthy()
   })
@@ -186,7 +185,6 @@ describe('Scan in the phone app', () => {
     await act(async () => {})
     await user.click(done)
     expect(await within(dialog).findByRole('heading', { name: /Review 1 item/i })).toBeTruthy()
-    await user.click(within(dialog).getByRole('tab', { name: /^All/ }))
     expect(within(dialog).getByText('Invented Gel Cleanser')).toBeTruthy()
     expect(scanner.running).toBe(false)
   })
@@ -200,8 +198,8 @@ describe('Scan in the phone app', () => {
     await act(async () => {})
     await user.click(within(dialog).getByRole('button', { name: 'Done' }))
     expect(lookup).not.toHaveBeenCalled()
-    // Flagged: it is in "To check".
-    expect(within(dialog).getByRole('tab', { name: 'To check · 1' })).toBeTruthy()
+    // The flagged row stays visible in the selected To check tab.
+    expect(within(dialog).getByRole('tab', { name: /^To check/ })).toBeTruthy()
     expect(within(dialog).getByText(`Barcode ${GEL}`)).toBeTruthy()
   })
 

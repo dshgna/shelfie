@@ -31,6 +31,7 @@ import {
   type FormValues,
   type NewResult,
 } from './item-form'
+import { totalPieces } from '../domain/status'
 import {
   BUTTON,
   CATEGORY_OPTIONS,
@@ -130,7 +131,7 @@ export function ItemEditor({
   const editing = target.kind === 'edit' ? target.item : undefined
   const [values, setValues] = useState<FormValues>(() =>
     editing
-      ? valuesFromItem(editing)
+      ? valuesFromItem(editing, today)
       : target.kind === 'add' && target.category !== undefined
         ? {
             ...newValues(target.category),
@@ -152,6 +153,7 @@ export function ItemEditor({
   const refs: Record<FormField, RefObject<HTMLInputElement | null>> = {
     name: useRef<HTMLInputElement>(null),
     count: useRef<HTMLInputElement>(null),
+    packSize: useRef<HTMLInputElement>(null),
     bought: useRef<HTMLInputElement>(null),
     days: useRef<HTMLInputElement>(null),
   }
@@ -178,7 +180,7 @@ export function ItemEditor({
         )
     if (!result.ok) {
       setErrors(result.errors)
-      const first = (['name', 'count', 'bought', 'days'] as const).find(
+      const first = (['name', 'count', 'packSize', 'bought', 'days'] as const).find(
         (field) => result.errors.fields[field] !== undefined,
       )
       if (first) refs[first].current?.focus()
@@ -402,7 +404,7 @@ export function ItemEditor({
                   maxLength={MAX_LENGTH.size}
                 />
                 <Field
-                  label={editing ? 'In stock' : 'Count'}
+                  label={editing ? (editing.packSize === undefined ? 'In stock' : 'Left') : 'Count'}
                   value={values.count}
                   onChange={(count) => {
                     set({ count })
@@ -411,7 +413,24 @@ export function ItemEditor({
                   error={errors.fields.count}
                   inputRef={refs.count}
                   inputMode="numeric"
+                  description={
+                    editing?.packSize === undefined
+                      ? undefined
+                      : `${values.count || '0'} of ${totalPieces(editing)} ${editing.name.toLowerCase()}. Shelfie counts down from how fast a pack usually lasts. Correct the number here any time.`
+                  }
                 />
+                {!editing && (
+                  <Field
+                    label="Pack of"
+                    value={values.packSize}
+                    onChange={(packSize) => set({ packSize })}
+                    error={errors.fields.packSize}
+                    inputRef={refs.packSize}
+                    type="number"
+                    inputMode="numeric"
+                    description="pieces"
+                  />
+                )}
                 {!editing && (
                   <Field
                     label="Bought"

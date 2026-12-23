@@ -103,6 +103,24 @@ describe('calcStock', () => {
     expect('startedOn' in calcStock(makePurchase({ boughtAt: daysAgo(400) }), TODAY)).toBe(false)
   })
 
+  it('counts pack pieces individually across the pack lifetime', () => {
+    expect(
+      calcStock(
+        makePurchase({ quantity: 2, packSize: 9, lifeDays: 9, boughtAt: daysAgo(4) }),
+        TODAY,
+      ),
+    ).toEqual({ lifeDays: 9, used: 4, left: 14, startedOn: TODAY })
+  })
+
+  it('keeps single-item estimates unchanged when Pack of is absent', () => {
+    expect(calcStock(makePurchase({ quantity: 3 }), TODAY)).toEqual({
+      lifeDays: 30,
+      used: 0,
+      left: 3,
+      startedOn: TODAY,
+    })
+  })
+
   it.each([
     { case: 'zero bought', quantity: 0 },
     { case: 'a fraction', quantity: 1.5 },

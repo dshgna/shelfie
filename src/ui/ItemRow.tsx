@@ -1,7 +1,7 @@
 import { Button } from 'react-aria-components'
 import type { IsoDate } from '../domain/dates'
 import type { Item } from '../domain/item'
-import { needsRestock } from '../domain/status'
+import { needsRestock, stockLeft } from '../domain/status'
 import { containerIcon } from './containerIcons'
 import { StatusChip } from './StatusChip'
 import { statusLabel } from './status-label'
@@ -21,6 +21,13 @@ interface ItemRowProps {
  */
 export function ItemRow({ item, today, onOpen, eyebrow }: ItemRowProps) {
   const low = needsRestock(item, today)
+  const packShare = item.packSize === undefined ? undefined : stockLeft(item, today)
+  const packLabel =
+    item.packSize === undefined
+      ? undefined
+      : item.quantity === 1
+        ? `Pack of ${item.packSize}`
+        : `${item.quantity} packs of ${item.packSize}`
   return (
     <li
       data-item-id={item.id}
@@ -43,13 +50,35 @@ export function ItemRow({ item, today, onOpen, eyebrow }: ItemRowProps) {
       </Button>
       {eyebrow && <p className="m-0 text-xs font-semibold text-muted">{eyebrow}</p>}
       <div className="flex items-center gap-3.5">
-        <img
-          src={containerIcon(item.unit, low)}
-          alt=""
-          width={40}
-          height={48}
-          className="h-12 w-10 flex-none"
-        />
+        <span className="relative h-12 w-10 flex-none">
+          <img
+            src={containerIcon(item.unit, low)}
+            alt=""
+            width={40}
+            height={48}
+            className="h-12 w-10"
+          />
+          {packShare !== undefined && (
+            <svg aria-hidden="true" viewBox="0 0 40 48" className="absolute inset-0 h-12 w-10">
+              <rect
+                x="14"
+                y="26.5"
+                width="12"
+                height="5"
+                rx="2.5"
+                className="fill-current text-line"
+              />
+              <rect
+                x="14"
+                y="26.5"
+                width={12 * packShare}
+                height="5"
+                rx="2.5"
+                className={`fill-current ${low ? 'text-danger' : 'text-accent'}`}
+              />
+            </svg>
+          )}
+        </span>
         <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
           {/* The button's ::after stretches over the card, so the whole card opens the item. */}
           <Button
@@ -59,6 +88,7 @@ export function ItemRow({ item, today, onOpen, eyebrow }: ItemRowProps) {
           >
             <span className="block truncate">{item.name}</span>
           </Button>
+          {packLabel && <span className="max-w-full truncate text-sm text-muted">{packLabel}</span>}
           {item.brand && (
             <span className="max-w-full truncate text-sm text-muted">{item.brand}</span>
           )}

@@ -14,6 +14,8 @@ export type IssueCode =
   | 'start-when-out-of-stock'
   | 'share-without-life'
   | 'invalid-share'
+  | 'invalid-pack-size'
+  | 'invalid-pieces-left'
   | 'not-whole-number'
   | 'link-scheme'
   | 'invalid-date'
@@ -52,7 +54,10 @@ export function isValidShare(share: number): boolean {
 
 /** The prototype keeps a start date only while there is a lifetime and something in stock. */
 function shouldClearStart(item: Omit<Item, 'updatedAt'>): boolean {
-  return !hasLife(item) || !(item.quantity > 0)
+  return (
+    !hasLife(item) ||
+    !(item.packSize === undefined ? item.quantity > 0 : (item.piecesLeft ?? 0) > 0)
+  )
 }
 
 /** True if the text has a space, tab, line break or other invisible control character. */
@@ -151,7 +156,7 @@ export function validateItem(item: Omit<Item, 'updatedAt'>): ValidationIssue[] {
         message: 'A start date needs a lifetime (how many days one lasts).',
       })
     }
-    if (!(item.quantity > 0)) {
+    if (!(item.packSize === undefined ? item.quantity > 0 : (item.piecesLeft ?? 0) > 0)) {
       issues.push({
         field: 'startedOn',
         code: 'start-when-out-of-stock',
@@ -189,6 +194,48 @@ export function validateItem(item: Omit<Item, 'updatedAt'>): ValidationIssue[] {
         message: 'This must be a whole number, 0 or more.',
       })
     }
+  }
+
+  if (item.packSize !== undefined) {
+    if (!Number.isSafeInteger(item.packSize) || item.packSize < 1) {
+      issues.push({
+        field: 'packSize',
+        code: 'invalid-pack-size',
+        message: 'Pack of must be a whole number, 1 or more.',
+      })
+    } else {
+      const total = item.quantity * item.packSize
+      if (!Number.isSafeInteger(total)) {
+        issues.push({
+          field: 'packSize',
+          code: 'invalid-pack-size',
+          message: 'The total number of pieces is too large.',
+        })
+      }
+      if (item.piecesLeft === undefined) {
+        issues.push({
+          field: 'piecesLeft',
+          code: 'invalid-pieces-left',
+          message: 'Enter how many pieces are left.',
+        })
+      } else if (
+        !Number.isSafeInteger(item.piecesLeft) ||
+        item.piecesLeft < 0 ||
+        item.piecesLeft > total
+      ) {
+        issues.push({
+          field: 'piecesLeft',
+          code: 'invalid-pieces-left',
+          message: `Left must be a whole number from 0 to ${total}.`,
+        })
+      }
+    }
+  } else if (item.piecesLeft !== undefined) {
+    issues.push({
+      field: 'piecesLeft',
+      code: 'invalid-pieces-left',
+      message: 'Pieces left needs a pack size.',
+    })
   }
 
   if (item.link !== undefined && !isSafeLink(item.link).ok) {

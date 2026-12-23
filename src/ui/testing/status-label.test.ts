@@ -87,4 +87,34 @@ describe('statusLabel', () => {
       statusLabel(makeItem({ quantity: 0, reorder: { kind: 'count', atOrBelow: 2 } }), TODAY),
     ).toMatchObject({ kind: 'out' })
   })
+
+  it('shows remaining pack pieces and the matching gauge share', () => {
+    const item = makeItem({
+      quantity: 2,
+      packSize: 9,
+      piecesLeft: 14,
+      lifeDays: 9,
+      startedOn: TODAY,
+    })
+    expect(statusLabel(item, TODAY)).toEqual({
+      kind: 'left',
+      tone: 'ok',
+      text: '14 of 18 left',
+      gauge: 14 / 18,
+    })
+  })
+
+  it('uses the Low label when only about a week of pack use remains', () => {
+    const item = makeItem({
+      quantity: 1,
+      packSize: 30,
+      piecesLeft: 4,
+      lifeDays: 30,
+      startedOn: TODAY,
+    })
+    expect(statusLabel(item, TODAY)).toMatchObject({
+      kind: 'low',
+      text: 'Low · 4 of 30 left',
+    })
+  })
 })

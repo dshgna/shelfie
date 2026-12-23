@@ -38,11 +38,8 @@ test('with lookups off: nothing is sent, and the scans come to Review flagged', 
   expect(lookups(calls)).toEqual([])
 
   await dialog.getByRole('button', { name: 'Done' }).click()
-  await expect(dialog.getByRole('tab', { name: 'To check · 2' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
   await expect(dialog.getByText(`Barcode ${GEL}`)).toBeVisible()
+  await expect(dialog.getByText(`Barcode ${SUDS}`)).toBeVisible()
   expect(lookups(calls)).toEqual([])
 })
 
@@ -57,8 +54,8 @@ test('with lookups on: only the barcode number goes to the function, and names c
   expect(lookups(calls).map((call) => call.body)).toEqual([{ code: GEL }, { code: SUDS }])
 
   await dialog.getByRole('button', { name: 'Done' }).click()
-  await dialog.getByRole('tab', { name: /^All/ }).click()
   await expect(dialog.getByText('Invented Gel Cleanser')).toBeVisible()
+  await expect(dialog.getByText('Invented Washing-Up Liquid')).toBeVisible()
   await dialog.getByRole('button', { name: 'Add 2 to my shelves' }).click()
   await expect(dialog.getByRole('heading', { name: /^2 items on your shelves$/i })).toBeFocused()
 

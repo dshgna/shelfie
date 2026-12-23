@@ -75,6 +75,7 @@ describe('form values', () => {
       ecoFriendly: false,
       rooms: [],
       count: '1',
+      packSize: '',
       bought: '',
       category: 'kitchen',
       group: DEFAULT_GROUPS.kitchen[0],
@@ -181,6 +182,39 @@ describe('buildEdit', () => {
     expect(saved).toMatchObject({ lifeDays: 30, startedOn: TODAY })
   })
 
+  it('editing Left resets the remaining piece count from today without changing packs bought', () => {
+    const item = makeItem({
+      quantity: 2,
+      packSize: 9,
+      piecesLeft: 14,
+      lifeDays: 9,
+      startedOn: plusDays(TODAY, -2),
+    })
+    const saved = okEdit(item, { ...valuesFromItem(item, TODAY), count: '11' })
+    expect(saved).toMatchObject({
+      quantity: 2,
+      packSize: 9,
+      piecesLeft: 11,
+      startedOn: TODAY,
+    })
+  })
+
+  it('does not rebase the pack count when Left was not changed', () => {
+    const startedOn = plusDays(TODAY, -2)
+    const item = makeItem({
+      quantity: 2,
+      packSize: 9,
+      piecesLeft: 14,
+      lifeDays: 9,
+      startedOn,
+    })
+    const saved = okEdit(item, {
+      ...valuesFromItem(item, TODAY),
+      name: 'Updated item name',
+    })
+    expect(saved).toMatchObject({ piecesLeft: 14, startedOn })
+  })
+
   it('keeps an existing start date', () => {
     const started = plusDays(TODAY, -10)
     const item = makeItem({ quantity: 2, lifeDays: 30, startedOn: started })
@@ -240,6 +274,7 @@ describe('buildNew', () => {
       isExample: false,
       deleted: false,
     })
+
     expect(result.purchase).toEqual({
       schemaVersion: CURRENT_SCHEMA_VERSION,
       id: 'new-purchase',
@@ -249,6 +284,24 @@ describe('buildNew', () => {
       unit: 'bottle',
       boughtAt: bought,
     })
+  })
+
+  it('stores pack quantity and calculated pieces left separately', () => {
+    const result = okNew(
+      addValues({
+        count: '2',
+        packSize: '9',
+        bought: plusDays(TODAY, -4),
+        days: '9',
+      }),
+    )
+    expect(result.item).toMatchObject({
+      quantity: 2,
+      packSize: 9,
+      piecesLeft: 14,
+      startedOn: TODAY,
+    })
+    expect(result.purchase).toMatchObject({ quantity: 2, packSize: 9 })
   })
 
   it('counts a blank bought date as today', () => {

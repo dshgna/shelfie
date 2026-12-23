@@ -99,6 +99,8 @@ export interface ImportDraft {
   unit: Unit
   /** Units bought: a whole number, 1 or more. Above 99 comes with a 'count-large' warning. */
   quantity: number
+  /** Pieces per pack. Left out for single items. */
+  packSize?: number
   /**
    * Always a date, so the review's date picker starts filled in. Today when the row has no date
    * or an unusable one (the prototype stored '' and calcStock then used today, so stock is the same).
@@ -133,6 +135,7 @@ export type ImportIssueCode =
   | 'unknown-group'
   | 'count-adjusted'
   | 'count-large'
+  | 'pack-size-adjusted'
   | 'date-in-future'
   | 'date-too-old'
   | 'unknown-confidence'
@@ -331,6 +334,20 @@ function readCount(value: unknown, issues: Issues): number {
   return count
 }
 
+/** Pieces per pack: an optional positive whole number. Invalid input is reported and left out. */
+function readPackSize(value: unknown, issues: Issues): number | undefined {
+  if (isMissing(value)) return undefined
+  const parsed = isString(value) && value.trim() !== '' ? Number(value) : value
+  if (typeof parsed === 'number' && Number.isSafeInteger(parsed) && parsed > 0) return parsed
+  addIssue(
+    issues,
+    'packSize',
+    'pack-size-adjusted',
+    'Pack of must be a whole number, 1 or more, so it was left empty.',
+  )
+  return undefined
+}
+
 /**
  * A real date after 2000-01-01 and not after today. Missing gives today without an issue; anything
  * unusable gives today with an error. Prototype cleanDate (which gave '' instead of today).
@@ -526,12 +543,24 @@ export function normRow(raw: unknown, today: IsoDate): NormRowResult {
 
   const link = readLink(raw['link'], issues) ?? readLink(raw['blink'], issues)
 
+  const quantity = readCount(raw['count'], issues)
+  let packSize = readPackSize(raw['packSize'], issues)
+  if (packSize !== undefined && !Number.isSafeInteger(quantity * packSize)) {
+    addIssue(
+      issues,
+      'packSize',
+      'pack-size-adjusted',
+      'The total number of pieces is too large, so Pack of was left empty.',
+    )
+    packSize = undefined
+  }
+
   const draft: ImportDraft = {
     name,
     brand: readText(raw['brand'], 'brand', TEXT_LIMITS.brand, issues),
     size: readText(raw['size'], 'size', TEXT_LIMITS.size, issues),
     unit: readUnit(raw['unit'], issues),
-    quantity: readCount(raw['count'], issues),
+    quantity,
     boughtAt: readDate(raw['date'], today, issues),
     shop: readText(raw['shop'], 'shop', TEXT_LIMITS.shop, issues),
     category,
@@ -541,6 +570,7 @@ export function normRow(raw: unknown, today: IsoDate): NormRowResult {
     confidence: knownConfidence ? rawConfidence : 'medium',
     mark: rawStatus === 'returned' || rawStatus === 'cancelled' ? 'return' : 'mine',
   }
+  if (packSize !== undefined) draft.packSize = packSize
   if (link !== undefined) draft.link = link
   return { ok: true, draft, issues }
 }
@@ -558,7 +588,7 @@ export function normRow(raw: unknown, today: IsoDate): NormRowResult {
  * normalise to '', so they all match each other.
  */
 export function findMatch(
-  draft: Pick<ImportDraft, 'name' | 'brand'>,
+  draft: Pick<ImportDraft, 'name' | 'brand' | 'packSize'>,
   items: readonly Item[],
 ): Item | undefined {
   const name = normalizeForMatch(draft.name)
@@ -566,6 +596,7 @@ export function findMatch(
   return items.find(
     (item) =>
       normalizeForMatch(item.name) === name &&
+      item.packSize === draft.packSize &&
       (brand === '' || item.brand === '' || normalizeForMatch(item.brand) === brand),
   )
 }

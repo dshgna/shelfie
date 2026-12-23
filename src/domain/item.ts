@@ -175,6 +175,13 @@ export interface Item {
   location: string
   /** How many are in stock (prototype `qty`). Whole number, 0 or more: checked by validateItem. */
   quantity: number
+  /**
+   * Pieces per pack. When set, `quantity` is packs bought and `piecesLeft` is the current stock.
+   * Left out for single items so their existing quantity behavior is unchanged.
+   */
+  packSize?: number
+  /** Current pieces in stock for a multipack item. */
+  piecesLeft?: number
   unit: Unit
   /** Free text such as "500 ml"; '' when not set. */
   size: string

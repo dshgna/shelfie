@@ -18,6 +18,7 @@ export interface AddedItem {
   brand: string
   size: string
   count: number
+  packSize?: number
   boughtAt: IsoDate
   shelf: Shelf
   /** The cleaned shop page that should open from Shop now. */
@@ -38,7 +39,12 @@ export function shelfLabel(shelf: Shelf): string {
 
 /** The list's second line: "Fernleaf · 200 ml · ×2 · Skincare › Toner", skipping blanks. */
 export function detailLine(item: AddedItem): string {
-  return [item.brand.trim(), item.size.trim(), `×${item.count}`, shelfLabel(item.shelf)]
+  return [
+    item.brand.trim(),
+    item.size.trim(),
+    item.packSize === undefined ? `×${item.count}` : `${item.count} packs of ${item.packSize}`,
+    shelfLabel(item.shelf),
+  ]
     .filter((part) => part !== '')
     .join(' · ')
 }
@@ -53,6 +59,7 @@ export function rawRow(item: AddedItem, today: IsoDate): Record<string, unknown>
     brand: item.brand.trim(),
     size: item.size.trim(),
     count: item.count,
+    ...(item.packSize !== undefined ? { packSize: item.packSize } : {}),
     date: item.boughtAt || today,
     status: 'delivered',
     ...(item.link ? { link: item.link } : {}),

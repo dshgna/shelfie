@@ -141,6 +141,7 @@ function RowEditor({
   const refs = {
     name: useRef<HTMLInputElement>(null),
     count: useRef<HTMLInputElement>(null),
+    packSize: useRef<HTMLInputElement>(null),
     bought: useRef<HTMLInputElement>(null),
     days: useRef<HTMLInputElement>(null),
   }
@@ -161,7 +162,7 @@ function RowEditor({
       return
     }
     setErrors(result.errors)
-    const first = (['name', 'count', 'bought', 'days'] as const).find(
+    const first = (['name', 'count', 'packSize', 'bought', 'days'] as const).find(
       (field) => result.errors.fields[field] !== undefined,
     )
     if (first) refs[first].current?.focus()
@@ -211,6 +212,17 @@ function RowEditor({
           inputRef={refs.count}
           inputMode="numeric"
         />
+        {row.draft.packSize !== undefined && (
+          <Field
+            label="Pack of"
+            value={values.packSize}
+            onChange={(packSize) => set({ packSize })}
+            error={errors.fields.packSize}
+            inputRef={refs.packSize}
+            inputMode="numeric"
+            description="pieces"
+          />
+        )}
         <Field
           label="Bought"
           type="date"
@@ -271,7 +283,7 @@ function EstimateBox({
   const edited = row.lifeOverride !== undefined
   const runsOut =
     stock.startedOn !== undefined && stock.left > 0
-      ? plusDays(stock.startedOn, stock.lifeDays * stock.left)
+      ? plusDays(stock.startedOn, (stock.lifeDays * stock.left) / (row.draft.packSize ?? 1))
       : undefined
   return (
     <div
@@ -432,7 +444,13 @@ function ReviewRowView({
   const stock = estimate(row, today)
   const editorId = `editor-${row.key}`
   const added = isAdded(row)
-  const details = [draft.brand, draft.size].filter(Boolean).join(' · ')
+  const details = [
+    draft.brand,
+    draft.size,
+    draft.packSize === undefined ? undefined : `Pack of ${draft.packSize} pieces`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const bought = `${draft.quantity} bought ${dayText(draft.boughtAt)} · ${estimateText(row, today).toLowerCase()}`
 
   // Ticked: add it. Unticking leaves a row out without calling it a gift or return.

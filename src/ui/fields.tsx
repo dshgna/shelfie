@@ -42,7 +42,7 @@ export interface FieldProps {
   error?: string
   description?: ReactNode
   inputRef?: RefObject<HTMLInputElement | null>
-  type?: 'text' | 'date'
+  type?: 'text' | 'date' | 'number'
   inputMode?: 'numeric'
   maxLength?: number
   autoFocus?: boolean

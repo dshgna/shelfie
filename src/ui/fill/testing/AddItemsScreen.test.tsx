@@ -247,6 +247,20 @@ describe('Add each item link reading', () => {
 })
 
 describe('Add each item inline validation', () => {
+  it.each([true, false])('records pieces per pack on %s layout', async (web) => {
+    const onReview = vi.fn()
+    const { user, form } = renderScreen({ web, onReview })
+    expect(
+      within(form).getByText('2 packs of 9 = 18 rolls. Leave Pack of empty for single items.'),
+    ).toBeTruthy()
+    await user.type(input(form, 'Name'), 'Dishwasher Tablets')
+    await user.type(input(form, 'Pack of'), '30')
+    await user.click(clickReview())
+    expect(onReview).toHaveBeenCalledWith([
+      expect.objectContaining({ name: 'Dishwasher Tablets', count: 1, packSize: 30 }),
+    ])
+  })
+
   it('requires a name on Review and clears the error as soon as it is fixed', async () => {
     const { user, form } = renderScreen()
     const name = input(form, 'Name')

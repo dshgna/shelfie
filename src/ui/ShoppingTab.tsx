@@ -8,7 +8,7 @@ import { useRef, useState } from 'react'
 import { Button, Checkbox, Group, Input, Link, NumberField } from 'react-aria-components'
 import type { IsoDate } from '../domain/dates'
 import type { Item } from '../domain/item'
-import { dueByTime, timing } from '../domain/status'
+import { dueByTime, piecesLeft, timing, totalPieces } from '../domain/status'
 import {
   groupByShop,
   listText,
@@ -52,7 +52,11 @@ async function copy(text: string): Promise<boolean> {
 }
 
 function detail(item: Item, today: IsoDate): string {
-  const parts = [`${item.quantity} left`, item.location || item.group]
+  const left =
+    item.packSize === undefined
+      ? `${item.quantity} left`
+      : `${piecesLeft(item, today)} of ${totalPieces(item)} left`
+  const parts = [left, item.location || item.group]
   const t = timing(item, today)
   if (t && dueByTime(item, today)) parts.push(`current one ${Math.round(t.used * 100)}% used`)
   return parts.join(' · ')

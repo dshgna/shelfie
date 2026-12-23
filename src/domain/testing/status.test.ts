@@ -53,6 +53,21 @@ describe('stock by count', () => {
   )
 })
 
+it('marks a pack low at about a week of estimated use, not one week before', () => {
+  const pack = (piecesLeft: number) =>
+    makeItem({
+      quantity: 1,
+      packSize: 30,
+      piecesLeft,
+      lifeDays: 30,
+      startedOn: TODAY,
+      reorder: { kind: 'share', share: 0.9 },
+    })
+  expect(status(pack(8), TODAY)).toBe('ok')
+  expect(status(pack(7), TODAY)).toBe('due')
+  expect(needsRestock(pack(7), TODAY)).toBe(true)
+})
+
 describe('expiry', () => {
   it.each([
     { case: 'expired yesterday', expiresOn: daysAgo(1), expected: 'expired' },
@@ -293,6 +308,22 @@ describe('boundaries added in the test review', () => {
 })
 
 describe('stockLeft', () => {
+  it('counts down pack pieces and uses the same share of pieces bought', () => {
+    const item = makeItem({
+      quantity: 2,
+      packSize: 9,
+      piecesLeft: 14,
+      lifeDays: 9,
+      startedOn: TODAY,
+    })
+    expect(stockLeft(item, plusDays(TODAY, 3))).toBeCloseTo(11 / 18)
+  })
+
+  it('leaves single-item stock counts unchanged', () => {
+    const item = makeItem({ quantity: 3 })
+    expect(stockLeft(item, TODAY)).toBe(1)
+  })
+
   it('uses the share left of the one in use when timing can be worked out', () => {
     expect(stockLeft(shareItem({ startedOn: daysAgo(0) }), TODAY)).toBe(1)
     expect(stockLeft(shareItem({ startedOn: daysAgo(15) }), TODAY)).toBe(0.5)

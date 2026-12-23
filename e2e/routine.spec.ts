@@ -16,7 +16,7 @@ test('shows the stocked steps in order, then the extras, with how many are cover
   // The phone says "2 of 7 steps"; md and up say which are missing.
   const line = section.getByText(/^2 of 7 steps/).filter({ visible: true })
   await expect(line).toHaveText(/^2 of 7 steps(| stocked\. 5 steps are missing\.)$/)
-  const labels = await section.locator(':scope > ul > li > p:first-child').allTextContents()
+  const labels = await section.locator(':scope > ul > li > p').allTextContents()
   expect(labels).toEqual(['Step 1 · Oil Cleanser', 'Step 2 · Water Cleanser', 'Eye Cream'])
 })
 

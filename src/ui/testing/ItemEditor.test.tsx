@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ItemRepository } from '../../storage/repository'
 import type { ProductLinkReader } from '../../lib/product-link/reader'
+import { makeItem } from '../../domain/testing/helpers/fixtures'
 import { ItemEditor } from '../ItemEditor'
 
 afterEach(() => {
@@ -34,6 +35,61 @@ describe('ItemEditor product link', () => {
     )
 
     expect(screen.getByRole('dialog').parentElement?.className).toContain('h-dvh')
+  })
+
+  describe('ItemEditor multipack stock', () => {
+    it('lets the person edit Left and resets the pack count from today', async () => {
+      const user = userEvent.setup()
+      const today = '2026-12-24'
+      const item = makeItem({
+        quantity: 2,
+        packSize: 9,
+        piecesLeft: 14,
+        lifeDays: 9,
+        startedOn: today,
+      })
+      const put: ItemRepository['put'] = vi.fn(async (next) => ({
+        ...next,
+        updatedAt: '2026-12-24T12:00:00.000Z',
+      }))
+      const repository: ItemRepository = {
+        list: vi.fn(async () => []),
+        get: vi.fn(async () => item),
+        put,
+        putWithPurchase: vi.fn(async () => {
+          throw new Error('not used')
+        }),
+        remove: vi.fn(async () => {}),
+        subscribe: vi.fn(() => () => {}),
+      }
+      render(
+        <ItemEditor
+          target={{ kind: 'edit', item }}
+          repository={repository}
+          today={today}
+          onClose={() => {}}
+        />,
+      )
+
+      expect((screen.getByLabelText('Left') as HTMLInputElement).value).toBe('14')
+      expect(
+        screen.getByText(
+          /14 of 18 peppermint toothpaste\. Shelfie counts down from how fast a pack usually lasts/i,
+        ),
+      ).toBeTruthy()
+      await user.clear(screen.getByLabelText('Left'))
+      await user.type(screen.getByLabelText('Left'), '11')
+      await user.click(screen.getByRole('button', { name: 'Save item' }))
+
+      expect(put).toHaveBeenCalledWith(
+        expect.objectContaining({
+          quantity: 2,
+          packSize: 9,
+          piecesLeft: 11,
+          startedOn: today,
+        }),
+      )
+    })
   })
 
   it('saves the eco-friendly choice and multiple selected rooms', async () => {

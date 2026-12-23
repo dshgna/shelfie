@@ -30,7 +30,7 @@ async function openReview(page: Page): Promise<Locator> {
   await openPaste(page, dialog)
   await ordersBox(page, dialog).fill('Invented order: 2 things')
   await dialog.getByRole('button', { name: 'Read my orders' }).click()
-  await expect(dialog.getByRole('heading', { name: 'Review 5 Items' })).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: 'Review 6 Items' })).toBeVisible()
   // Review opens on the rows to check; these tests use every row.
   await dialog.getByRole('tab', { name: /^All/ }).click()
   return dialog
@@ -124,18 +124,18 @@ test('Fill my shelves: review, edit one row, mark a gift, add, and see the Done 
   // Toggle Gift or return on, off, then on again for one row.
   const add = dialog.getByRole('button', { name: /to my shelves/ })
   const lemon = reviewRow(dialog, 'Lemon Washing-Up Liquid')
-  await expect(add).toHaveText('Add 4 to my shelves')
+  await expect(add).toHaveText('Add 5 to my shelves')
   await lemon.getByText('Gift or return', { exact: true }).click()
   await expect(lemon).toContainText("Gift or return · won't be added")
-  await expect(add).toHaveText('Add 3 to my shelves')
-  await lemon.getByText('Gift or return', { exact: true }).click()
-  await expect(lemon).toContainText('Yours · will be added')
   await expect(add).toHaveText('Add 4 to my shelves')
   await lemon.getByText('Gift or return', { exact: true }).click()
-  await expect(add).toHaveText('Add 3 to my shelves')
+  await expect(lemon).toContainText('Yours · will be added')
+  await expect(add).toHaveText('Add 5 to my shelves')
+  await lemon.getByText('Gift or return', { exact: true }).click()
+  await expect(add).toHaveText('Add 4 to my shelves')
 
   await add.click()
-  await expect(dialog.getByRole('heading', { name: /^3 items on your shelves$/i })).toBeFocused()
+  await expect(dialog.getByRole('heading', { name: /^4 items on your shelves$/i })).toBeFocused()
   await expect(
     dialog.getByRole('list', { name: 'Steps' }).getByRole('listitem').last(),
   ).toHaveAttribute('aria-current', 'step')
@@ -161,8 +161,8 @@ test('exactly one Edit button per review row', async ({ page }) => {
     .filter({ has: page.getByRole('button', { name: /^Edit details of/ }) })
   const edits = dialog.getByRole('button', { name: /^Edit\b/ })
 
-  await expect(rows).toHaveCount(5)
-  await expect(edits).toHaveCount(5)
+  await expect(rows).toHaveCount(6)
+  await expect(edits).toHaveCount(6)
   for (const r of await rows.all()) {
     await expect(r.getByRole('button', { name: /^Edit\b/ })).toHaveCount(1)
   }
@@ -170,7 +170,7 @@ test('exactly one Edit button per review row', async ({ page }) => {
   // Opening a row's editor doesn't add or remove an Edit button anywhere.
   await dialog.getByRole('button', { name: 'Edit details of Oat Shampoo' }).click()
   await expect(dialog.getByRole('group', { name: 'Details of Oat Shampoo' })).toBeVisible()
-  await expect(edits).toHaveCount(5)
+  await expect(edits).toHaveCount(6)
   for (const r of await rows.all()) {
     await expect(r.getByRole('button', { name: /^Edit\b/ })).toHaveCount(1)
   }

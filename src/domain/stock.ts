@@ -16,9 +16,9 @@ import { guessDays } from './typical'
 export interface StockEstimate {
   /** Days one lasts: the purchase's own lifeDays, or the guess. Always 1 or more. */
   lifeDays: number
-  /** Units already used up: whole lifetimes since the purchase, never more than `quantity`. */
+  /** Units or pieces already used up: whole use periods since the purchase. */
   used: number
-  /** Units probably left: `quantity - used`, never below 0. */
+  /** Units or pieces probably left, never below 0. */
   left: number
   /**
    * When the one in use was opened: the purchase date plus `used` whole lifetimes.
@@ -35,9 +35,9 @@ export interface StockEstimate {
  *
  * It takes only the fields it uses, so both a saved ItemPurchaseRecord (with its item's name and
  * category) and an import line that hasn't been saved yet can be passed in:
- * - `quantity`: units bought, a whole number, 1 or more (isValidRecordQuantity). How a multipack
- *   is counted is decided before this, by the import preference "Count each item" (default: a
- *   pack of 3 ordered twice is 6) or "Count a multipack as one".
+ * - `quantity`: units or packs bought, a whole number, 1 or more.
+ * - `packSize`: pieces in each pack. When present, `lifeDays` is the estimate for a whole pack
+ *   and pieces are consumed evenly across that lifetime.
  * - `boughtAt`: the purchase date. Left out means bought today, as in the prototype; a date after
  *   today also counts as today.
  * - `lifeDays`: days one lasts, if the person entered it (prototype `lifeOver`). Left out, or 0
@@ -49,6 +49,7 @@ export interface StockEstimate {
  */
 export function calcStock(
   purchase: Pick<ItemPurchaseRecord, 'quantity' | 'size' | 'unit'> &
+    Partial<Pick<ItemPurchaseRecord, 'packSize'>> &
     Partial<Pick<ItemPurchaseRecord, 'boughtAt'>> &
     Pick<Item, 'name' | 'category' | 'lifeDays'>,
   today: IsoDate,
@@ -57,17 +58,27 @@ export function calcStock(
   if (!isValidRecordQuantity(quantity)) {
     throw new RangeError(`calcStock: quantity ${quantity} is not a whole number, 1 or more`)
   }
+  const packSize = purchase.packSize
+  if (packSize !== undefined && (!Number.isSafeInteger(packSize) || packSize < 1)) {
+    throw new RangeError(`calcStock: packSize ${packSize} is not a positive whole number`)
+  }
   const life =
     purchase.lifeDays !== undefined && purchase.lifeDays > 0
       ? purchase.lifeDays
       : guessDays(purchase.name, purchase.size, purchase.unit, purchase.category)
   const bought = purchase.boughtAt ?? today
   const days = Math.max(0, daysUntil(bought, today))
-  const used = Math.min(quantity, Math.floor(days / life))
-  const left = quantity - used
+  const total = quantity * (packSize ?? 1)
+  if (!Number.isSafeInteger(total)) {
+    throw new RangeError('calcStock: total pieces bought exceeds the safe integer range')
+  }
+  const used = Math.min(total, Math.floor((days * (packSize ?? 1)) / life))
+  const left = total - used
   const estimate: StockEstimate = { lifeDays: life, used, left }
   // With a fractional lifeDays, used * life isn't whole. The prototype's setDate dropped the
   // fraction (30.5 days became 30), so Math.trunc does the same; the result is never negative.
-  if (left > 0) estimate.startedOn = plusDays(bought, Math.trunc(used * life))
+  if (left > 0) {
+    estimate.startedOn = plusDays(bought, Math.trunc((used * life) / (packSize ?? 1)))
+  }
   return estimate
 }

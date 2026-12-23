@@ -4,8 +4,8 @@ import { isWebLayout, openPaste, ordersBox } from './fill-helpers'
 import { expect, test } from './guard'
 
 // Fill my shelves, with the mock reader's invented rows: Oat Shampoo (tops up the example item),
-// Rice Water Toner, Gentle Gel Wash (unsure shelf), Lemon Washing-Up Liquid and Lavender Bath
-// Salts (returned).
+// Rice Water Toner, Gentle Gel Wash (unsure shelf), Lemon Washing-Up Liquid, Dishwasher Tablets,
+// and Lavender Bath Salts (returned).
 
 // Paste is enabled by the e2e build's switch; Add each item is available in every build. Both
 // layouts open an available method directly from its card.
@@ -27,7 +27,7 @@ async function openReview(page: Page): Promise<Locator> {
   const dialog = await openFill(page)
   await ordersBox(page, dialog).fill('Invented order text')
   await dialog.getByRole('button', { name: 'Read my orders' }).click()
-  await expect(dialog.getByRole('heading', { name: 'Review 5 Items' })).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: 'Review 6 Items' })).toBeVisible()
   // Review opens on the rows to check; these tests use every row.
   await dialog.getByRole('tab', { name: /^All/ }).click()
   return dialog
@@ -91,7 +91,7 @@ test('each review row has one Edit button, and only one editor opens at a time',
   const rows = dialog
     .locator('li')
     .filter({ has: dialog.page().getByRole('button', { name: /^Edit details of/ }) })
-  await expect(rows).toHaveCount(5)
+  await expect(rows).toHaveCount(6)
   for (const r of await rows.all()) {
     await expect(r.getByRole('button', { name: /^Edit/ })).toHaveCount(1)
   }
@@ -183,24 +183,24 @@ test('Mine, Gift or return and unticked are each said in words', async ({ page }
   const add = dialog.getByRole('button', { name: /to my shelves/ })
   await expect(row(dialog, 'Lavender Bath Salts')).toContainText("Gift or return · won't be added")
   await expect(row(dialog, 'Rice Water Toner')).toContainText('Yours · will be added')
-  await expect(add).toHaveText('Add 4 to my shelves')
+  await expect(add).toHaveText('Add 5 to my shelves')
 
   const toner = row(dialog, 'Rice Water Toner')
   await toner.getByText('Gift or return', { exact: true }).click()
   await expect(toner).toContainText("Gift or return · won't be added")
-  await expect(add).toHaveText('Add 3 to my shelves')
+  await expect(add).toHaveText('Add 4 to my shelves')
 
   await toner.getByText('Gift or return', { exact: true }).click()
   await toner.getByRole('checkbox', { name: 'Add Rice Water Toner' }).uncheck({ force: true })
   await expect(toner).toContainText("Not ticked · won't be added")
-  await expect(add).toHaveText('Add 3 to my shelves')
+  await expect(add).toHaveText('Add 4 to my shelves')
 })
 
 test('adding tops up a match, adds new items and says what happened', async ({ page }) => {
   const dialog = await openReview(page)
   await expect(row(dialog, 'Oat Shampoo')).toContainText('Tops up Oat Shampoo')
-  await dialog.getByRole('button', { name: 'Add 4 to my shelves' }).click()
-  await expect(dialog.getByRole('heading', { name: /^4 items on your shelves$/i })).toBeFocused()
+  await dialog.getByRole('button', { name: 'Add 5 to my shelves' }).click()
+  await expect(dialog.getByRole('heading', { name: /^5 items on your shelves$/i })).toBeFocused()
   await expect(dialog.getByRole('status')).toHaveText(
     '1 marked as gift or return, so I left it off.',
   )

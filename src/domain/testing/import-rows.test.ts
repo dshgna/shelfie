@@ -552,6 +552,24 @@ describe('normRow', () => {
     })
   })
 
+  it('keeps the number of pieces per pack when a row provides it', () => {
+    expect(draftOf({ ...cleanRow, count: 2, packSize: 9 }).draft).toMatchObject({
+      quantity: 2,
+      packSize: 9,
+    })
+  })
+
+  it.each([0, -1, 1.5, 'many'])(
+    'reports invalid Pack of value %s instead of using it',
+    (packSize) => {
+      const result = draftOf({ ...cleanRow, packSize })
+      expect(result.draft.packSize).toBeUndefined()
+      expect(result.issues).toContainEqual(
+        expect.objectContaining({ field: 'packSize', code: 'pack-size-adjusted' }),
+      )
+    },
+  )
+
   it('throws on an invalid today', () => {
     expect(() => normRow(cleanRow, '2026-13-01')).toThrow(InvalidDateError)
   })

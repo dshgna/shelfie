@@ -89,11 +89,11 @@ describe('choosing a method', () => {
       'Invented order text',
     )
     await user.click(read)
-    expect(await within(dialog).findByRole('heading', { name: 'Review 5 Items' })).toBeTruthy()
+    expect(await within(dialog).findByRole('heading', { name: 'Review 6 Items' })).toBeTruthy()
 
-    await user.click(within(dialog).getByRole('button', { name: 'Add 4 to my shelves' }))
-    await within(dialog).findByRole('heading', { name: '4 Items on Your Shelves' })
-    expect((await repository.list('household-example')).length).toBe(4)
+    await user.click(within(dialog).getByRole('button', { name: 'Add 5 to my shelves' }))
+    await within(dialog).findByRole('heading', { name: '5 Items on Your Shelves' })
+    expect((await repository.list('household-example')).length).toBe(5)
 
     expect(within(dialog).queryByRole('button', { name: /^Next:/ })).toBeNull()
     await user.click(within(dialog).getByRole('button', { name: 'Fill more' }))

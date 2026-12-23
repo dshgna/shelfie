@@ -16,6 +16,8 @@ export interface ItemPurchaseRecord {
    * The type can't express that rule, so check it with isValidRecordQuantity.
    */
   quantity: number
+  /** Pieces per pack when this purchase was a multipack. */
+  packSize?: number
   /** Free text such as "500 ml", as bought this time; '' when not known. */
   size: string
   /** The unit bought this time (tube, bottle, or the person's own). */

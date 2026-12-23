@@ -9,7 +9,7 @@ import { DEFAULT_SHARE } from '../../domain/status'
 import { calcStock } from '../../domain/stock'
 import { TODAY, makeItem } from '../../domain/testing/helpers/fixtures'
 import { guessDays } from '../../domain/typical'
-import { readOrders } from '../fill/read-orders'
+import { exampleRows, readOrders } from '../fill/read-orders'
 import {
   additionsFor,
   applyEdit,
@@ -59,6 +59,13 @@ afterEach(() => {
 })
 
 describe('rowsFromReply', () => {
+  it('keeps the order-reading mock pack size for its example multipack', () => {
+    const pack = rowsFromReply({ rows: exampleRows(TODAY) }, TODAY).find(
+      (candidate) => candidate.draft.name === 'Dishwasher Tablets',
+    )
+    expect(pack?.draft).toMatchObject({ quantity: 1, packSize: 30 })
+  })
+
   it('keeps the rows normRow can read, ticked, and drops the rest', () => {
     const rows = rowsFromReply(
       { rows: [raw(), 'not a row', { brand: 'No name' }, raw({ name: 'Sponges' })] },
@@ -114,6 +121,20 @@ describe('estimates', () => {
     const r = { ...row({ count, date: plusDays(TODAY, -daysAgo) }), lifeOverride: life }
     expect(estimateText(r, TODAY)).toBe(text)
   })
+
+  it('estimates remaining pieces, not just packs, for a multipack row', () => {
+    const r = {
+      ...row({
+        name: 'Dishwasher Tablets',
+        unit: 'tablet',
+        count: 2,
+        packSize: 9,
+        date: plusDays(TODAY, -4),
+      }),
+      lifeOverride: 9,
+    }
+    expect(estimateText(r, TODAY)).toBe('About 14 of 18 pieces left')
+  })
 })
 
 describe('isAdded and matchFor', () => {
@@ -162,6 +183,7 @@ describe('editing a row', () => {
       ecoFriendly: false,
       rooms: [],
       count: '2',
+      packSize: '',
       bought: plusDays(TODAY, -5),
       category: 'kitchen',
       group: 'Dishwashing',
@@ -245,6 +267,28 @@ describe('editing a row', () => {
 })
 
 describe('additionsFor', () => {
+  it('stores pack count separately from estimated pieces remaining', () => {
+    const r = {
+      ...row({
+        name: 'Dishwasher Tablets',
+        unit: 'tablet',
+        count: 2,
+        packSize: 9,
+        date: plusDays(TODAY, -4),
+      }),
+      lifeOverride: 9,
+    }
+    const { additions, skipped } = additionsFor([r], [], 'home', TODAY, ids())
+    expect(skipped).toEqual([])
+    expect(additions[0]?.item).toMatchObject({
+      quantity: 2,
+      packSize: 9,
+      piecesLeft: 14,
+      startedOn: TODAY,
+    })
+    expect(additions[0]?.purchase).toMatchObject({ quantity: 2, packSize: 9 })
+  })
+
   it('turns a new row into a new item and its purchase record', () => {
     const r = {
       ...row({ count: 3, date: plusDays(TODAY, -70), link: 'https://shop.example/soap' }),

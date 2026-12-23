@@ -181,12 +181,15 @@ export function AddItemsScreen({
   const [boughtAt, setBoughtAt] = useState(today)
   const [count, setCount] = useState(MIN_HOW_MANY)
   const [countEdited, setCountEdited] = useState(false)
+  const [packSize, setPackSize] = useState('')
   const [customShelf, setCustomShelf] = useState('')
   /** The shelf the person chose (a chip or the editor); null follows the suggestion. */
   const [picked, setPicked] = useState<Shelf | null>(null)
   const [shelfEditorOpen, setShelfEditorOpen] = useState(false)
   const [errors, setErrors] = useState<
-    Partial<Record<'link' | 'name' | 'size' | 'bought' | 'shelf' | 'review' | 'save', string>>
+    Partial<
+      Record<'link' | 'name' | 'size' | 'packSize' | 'bought' | 'shelf' | 'review' | 'save', string>
+    >
   >({})
   const [sizeWarning, setSizeWarning] = useState<string | undefined>()
   const [brandWarning, setBrandWarning] = useState<string | undefined>()
@@ -196,6 +199,7 @@ export function AddItemsScreen({
   const linkRef = useRef<HTMLInputElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const sizeRef = useRef<HTMLInputElement>(null)
+  const packSizeRef = useRef<HTMLInputElement>(null)
   const boughtRef = useRef<HTMLInputElement>(null)
   const customShelfRef = useRef<HTMLInputElement>(null)
   const shelfRef = useRef<HTMLButtonElement>(null)
@@ -210,7 +214,7 @@ export function AddItemsScreen({
   if (picked && !chips.some((chip) => same(chip, picked))) chips.push(picked)
 
   const setFieldError = (
-    field: 'link' | 'name' | 'size' | 'bought' | 'shelf' | 'review' | 'save',
+    field: 'link' | 'name' | 'size' | 'packSize' | 'bought' | 'shelf' | 'review' | 'save',
     message: string | undefined,
   ) => {
     setErrors((current) => {
@@ -230,6 +234,7 @@ export function AddItemsScreen({
     setBoughtAt(today)
     setCount(MIN_HOW_MANY)
     setCountEdited(false)
+    setPackSize('')
     setPicked(null)
     setShelfEditorOpen(false)
     setCustomShelf('')
@@ -255,15 +260,15 @@ export function AddItemsScreen({
   }
 
   const makeItem = (
-    values: Pick<AddedItem, 'name' | 'brand' | 'size' | 'count' | 'shelf' | 'sure'> & {
-      link?: string
-    },
+    values: Pick<AddedItem, 'name' | 'brand' | 'size' | 'count' | 'shelf' | 'sure'> &
+      Partial<Pick<AddedItem, 'packSize'>> & { link?: string },
   ): AddedItem => ({
     key: `added-${nextKey.current++}`,
     name: values.name.trim(),
     brand: values.brand,
     size: values.size,
     count: values.count,
+    ...(values.packSize !== undefined ? { packSize: values.packSize } : {}),
     boughtAt,
     shelf: values.shelf,
     sure: values.sure,
@@ -315,7 +320,8 @@ export function AddItemsScreen({
         (item) =>
           item.name.trim().toLowerCase() === details.name.trim().toLowerCase() &&
           item.brand.trim().toLowerCase() === details.brand.trim().toLowerCase() &&
-          item.size.trim().toLowerCase() === details.size.trim().toLowerCase(),
+          item.size.trim().toLowerCase() === details.size.trim().toLowerCase() &&
+          item.packSize === undefined,
       )
       if (duplicate) {
         setFieldError('link', PRODUCT_LINK_DUPLICATE)
@@ -442,6 +448,16 @@ export function AddItemsScreen({
     }
     if (name.trim() === '') nextErrors.name = NAME_NEEDED
     else if (name.length > ADD_NAME_LIMIT) nextErrors.name = NAME_TOO_LONG
+    const parsedPackSize = packSize.trim() === '' ? undefined : Number(packSize)
+    if (
+      packSize.trim() !== '' &&
+      (parsedPackSize === undefined ||
+        !Number.isSafeInteger(parsedPackSize) ||
+        parsedPackSize < 1 ||
+        !Number.isSafeInteger(count * parsedPackSize))
+    ) {
+      nextErrors.packSize = 'Pack of must be a whole number, 1 or more.'
+    }
     if (size.trim() !== '' && !SIZE_PATTERN.test(size.trim())) {
       nextErrors.size = SIZE_UNREADABLE
     }
@@ -452,6 +468,7 @@ export function AddItemsScreen({
       ['link', linkRef],
       ['name', nameRef],
       ['size', sizeRef],
+      ['packSize', packSizeRef],
       ['bought', boughtRef],
       ['shelf', customShelfRef],
     ] as const
@@ -465,6 +482,9 @@ export function AddItemsScreen({
       brand,
       size,
       count,
+      ...(parsedPackSize !== undefined && nextErrors.packSize === undefined
+        ? { packSize: parsedPackSize }
+        : {}),
       shelf: shelf ?? UNSURE_SHELF,
       sure: picked !== null || suggested.length > 0,
       ...(cleanProductLink(productLink) ? { link: cleanProductLink(productLink) } : {}),
@@ -479,6 +499,7 @@ export function AddItemsScreen({
       productLink.trim() !== '' ||
       boughtAt !== today ||
       countEdited ||
+      packSize.trim() !== '' ||
       picked !== null ||
       shelfEditorOpen
     const draft = hasDraft ? validateDraft() : undefined
@@ -578,7 +599,7 @@ export function AddItemsScreen({
           </h2>
         )}
         {linkField}
-        <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[2fr_1.2fr_1fr_auto]">
+        <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[2fr_1.2fr_1fr_auto_auto]">
           <TextInput
             label="Name"
             value={name}
@@ -623,36 +644,71 @@ export function AddItemsScreen({
             warning={sizeWarning}
             inputRef={sizeRef}
           />
-          <NumberField
-            value={count}
-            onChange={(value) => {
-              setCount(clampHowMany(value))
-              setCountEdited(true)
-            }}
-            minValue={MIN_HOW_MANY}
-            maxValue={MAX_HOW_MANY}
-            step={1}
-            className="flex flex-col gap-1.5"
-          >
-            <Label className={FIELD_LABEL}>Quantity</Label>
-            <Group className="inline-flex h-12 items-center rounded-xl border border-edge bg-surface data-focus-within:outline-2 data-focus-within:outline-offset-2 data-focus-within:outline-accent">
-              <Button
-                slot="decrement"
-                aria-label="One fewer"
-                className="grid size-[44px] place-items-center text-ink data-disabled:opacity-40"
-              >
-                <Icon name="minus" size={18} />
-              </Button>
-              <Input className="w-8 bg-transparent text-center text-[max(1rem,16px)] font-semibold text-ink outline-none" />
-              <Button
-                slot="increment"
-                aria-label="One more"
-                className="grid size-[44px] place-items-center text-ink data-disabled:opacity-40"
-              >
-                <Icon name="plus" size={18} />
-              </Button>
-            </Group>
-          </NumberField>
+          <div className="grid grid-cols-2 items-start gap-3 md:contents">
+            <NumberField
+              value={count}
+              onChange={(value) => {
+                setCount(clampHowMany(value))
+                setCountEdited(true)
+              }}
+              minValue={MIN_HOW_MANY}
+              maxValue={MAX_HOW_MANY}
+              step={1}
+              className="flex flex-col gap-1.5"
+            >
+              <Label className={FIELD_LABEL}>Quantity</Label>
+              <Group className="inline-flex h-12 items-center rounded-xl border border-edge bg-surface data-focus-within:outline-2 data-focus-within:outline-offset-2 data-focus-within:outline-accent">
+                <Button
+                  slot="decrement"
+                  aria-label="One fewer"
+                  className="grid size-[44px] place-items-center text-ink data-disabled:opacity-40"
+                >
+                  <Icon name="minus" size={18} />
+                </Button>
+                <Input className="w-8 bg-transparent text-center text-[max(1rem,16px)] font-semibold text-ink outline-none" />
+                <Button
+                  slot="increment"
+                  aria-label="One more"
+                  className="grid size-[44px] place-items-center text-ink data-disabled:opacity-40"
+                >
+                  <Icon name="plus" size={18} />
+                </Button>
+              </Group>
+            </NumberField>
+            <TextField
+              value={packSize}
+              onChange={(value) => {
+                setPackSize(value)
+                const parsed = Number(value)
+                if (value.trim() === '' || (Number.isSafeInteger(parsed) && parsed > 0)) {
+                  setFieldError('packSize', undefined)
+                }
+              }}
+              isInvalid={errors.packSize !== undefined}
+              validationBehavior="aria"
+              className="flex min-w-0 flex-col gap-1.5"
+            >
+              <Label className={FIELD_LABEL}>Pack of</Label>
+              <Group className="flex h-12 min-w-0 items-center rounded-xl border border-edge bg-surface px-3 data-focus-within:outline-2 data-focus-within:outline-offset-2 data-focus-within:outline-accent">
+                <Input
+                  ref={packSizeRef}
+                  type="number"
+                  min={1}
+                  step={1}
+                  inputMode="numeric"
+                  aria-invalid={errors.packSize !== undefined || undefined}
+                  className="h-full min-w-0 flex-1 bg-transparent text-[max(1rem,16px)] text-ink outline-none"
+                />
+                <span className="ml-1 text-sm text-muted">pieces</span>
+              </Group>
+              <FieldError className="text-sm font-semibold text-danger">
+                {errors.packSize}
+              </FieldError>
+              <p className="m-0 text-sm text-muted">
+                2 packs of 9 = 18 rolls. Leave Pack of empty for single items.
+              </p>
+            </TextField>
+          </div>
           {!web && (
             <TextInput
               label="Bought"

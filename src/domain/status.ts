@@ -37,6 +37,27 @@ function hasLife(item: Item): boolean {
   return item.lifeDays !== undefined && item.lifeDays > 0
 }
 
+/** Pieces currently left in a multipack, counting down from the last manual or purchase reset. */
+export function piecesLeft(item: Item, today: IsoDate): number {
+  if (item.packSize === undefined) return item.quantity
+  const baseline = item.piecesLeft ?? item.quantity * item.packSize
+  const life = item.lifeDays
+  if (life === undefined || !(life > 0) || item.startedOn === undefined) return baseline
+  const elapsed = Math.max(0, daysUntil(item.startedOn, today))
+  const used = Math.floor((elapsed * item.packSize) / life)
+  return Math.max(0, baseline - used)
+}
+
+/** Total pieces purchased across all packs recorded on this item. */
+export function totalPieces(item: Item): number {
+  return item.quantity * (item.packSize ?? 1)
+}
+
+/** The current stock count used by status and stock displays. */
+export function stockCount(item: Item, today: IsoDate): number {
+  return item.packSize === undefined ? item.quantity : piecesLeft(item, today)
+}
+
 /**
  * The reorder rule that actually applies (the prototype's `min` and `pct` together):
  * - a share rule as stored;
@@ -79,7 +100,13 @@ export interface Timing {
  */
 export function timing(item: Item, today: IsoDate): Timing | undefined {
   const life = item.lifeDays
-  if (life === undefined || !(life > 0) || item.startedOn === undefined || item.quantity < 1) {
+  if (
+    item.packSize !== undefined ||
+    life === undefined ||
+    !(life > 0) ||
+    item.startedOn === undefined ||
+    item.quantity < 1
+  ) {
     return undefined
   }
   const elapsed = daysUntil(item.startedOn, today)
@@ -112,6 +139,10 @@ export function stockTarget(item: Item): number {
  * It only drives the bar: whether to restock is still needsRestock's call.
  */
 export function stockLeft(item: Item, today: IsoDate): number {
+  if (item.packSize !== undefined) {
+    const total = totalPieces(item)
+    return total > 0 ? Math.min(1, Math.max(0, piecesLeft(item, today) / total)) : 0
+  }
   const t = timing(item, today)
   if (t !== undefined) return Math.min(1, Math.max(0, 1 - t.used))
   return Math.min(1, Math.max(0, item.quantity / stockTarget(item)))
@@ -132,6 +163,7 @@ export function buyCount(item: Item): number {
  * never true, however old the open one is. Prototype `dueByTime`.
  */
 export function dueByTime(item: Item, today: IsoDate): boolean {
+  if (item.packSize !== undefined) return false
   const t = timing(item, today)
   return t !== undefined && byShare(item) && t.reorderIn <= 0 && item.quantity <= 1
 }
@@ -148,11 +180,17 @@ interface Flags {
 function flags(item: Item, today: IsoDate): Flags {
   const days = item.expiresOn === undefined ? undefined : daysUntil(today, item.expiresOn)
   const rule = reorderAt(item)
+  const left = stockCount(item, today)
+  // Multipacks are low when about a week's estimated use remains.
+  const lowByPack =
+    item.packSize !== undefined &&
+    hasLife(item) &&
+    (left * (item.lifeDays ?? 0)) / item.packSize <= 7
   // Share rules have no count threshold (the prototype stores min = 0), so they are never "low".
   const lowAt = rule.kind === 'count' ? rule.atOrBelow : 0
   return {
-    out: item.quantity <= 0,
-    low: item.quantity > 0 && item.quantity <= lowAt,
+    out: left <= 0,
+    low: left > 0 && (lowByPack || (item.packSize === undefined && left <= lowAt)),
     // Oddity kept: an expiry date of today is near expiry, not expired.
     expired: days !== undefined && days < 0,
     soon: days !== undefined && days >= 0 && days <= SOON_DAYS,

@@ -5,7 +5,16 @@
 
 import { daysUntil, type IsoDate } from '../domain/dates'
 import type { Item } from '../domain/item'
-import { assertNever, dueByTime, reorderAt, status, timing } from '../domain/status'
+import {
+  assertNever,
+  dueByTime,
+  piecesLeft,
+  reorderAt,
+  status,
+  stockLeft,
+  timing,
+  totalPieces,
+} from '../domain/status'
 
 /** Which icon and tone the chip uses. */
 export type ChipKind = 'expired' | 'out' | 'order' | 'low' | 'use-soon' | 'left'
@@ -17,6 +26,8 @@ export interface StatusLabel {
   kind: ChipKind
   tone: ChipTone
   text: string
+  /** The stock share, shown for packs by the icon and the chip's matching gauges. */
+  gauge?: number
 }
 
 const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`
@@ -30,30 +41,46 @@ function percentLeft(used: number): number {
 export function statusLabel(item: Item, today: IsoDate): StatusLabel {
   const state = status(item, today)
   const t = timing(item, today)
+  const withGauge = (label: StatusLabel): StatusLabel =>
+    item.packSize === undefined ? label : { ...label, gauge: stockLeft(item, today) }
+  const packedStockText = () => `${piecesLeft(item, today)} of ${totalPieces(item)} left`
   switch (state) {
     case 'expired': {
       const ago = Math.abs(daysUntil(today, item.expiresOn ?? today))
-      return { kind: 'expired', tone: 'bad', text: `Expired ${days(ago)} ago` }
+      return withGauge({ kind: 'expired', tone: 'bad', text: `Expired ${days(ago)} ago` })
     }
     case 'out':
-      return { kind: 'out', tone: 'bad', text: 'Out of stock' }
+      return withGauge({ kind: 'out', tone: 'bad', text: 'Out of stock' })
     case 'due':
       // 'due' is either due by time (the one in use is nearly used up) or low by count.
       if (t && dueByTime(item, today)) {
-        return t.over
-          ? { kind: 'order', tone: 'bad', text: 'Order now · past estimate' }
-          : { kind: 'order', tone: 'warn', text: `Order now · ${percentLeft(t.used)}% left` }
+        return withGauge(
+          t.over
+            ? { kind: 'order', tone: 'bad', text: 'Order now · past estimate' }
+            : { kind: 'order', tone: 'warn', text: `Order now · ${percentLeft(t.used)}% left` },
+        )
       }
-      return { kind: 'low', tone: 'warn', text: `Low · ${item.quantity} left` }
+      return withGauge({
+        kind: 'low',
+        tone: 'warn',
+        text:
+          item.packSize === undefined
+            ? `Low · ${item.quantity} left`
+            : `Low · ${packedStockText()}`,
+      })
     case 'near-expiry': {
       const left = daysUntil(today, item.expiresOn ?? today)
-      return { kind: 'use-soon', tone: 'warn', text: `Use within ${days(left)}` }
+      return withGauge({ kind: 'use-soon', tone: 'warn', text: `Use within ${days(left)}` })
     }
     case 'ok': {
       const byShare = t !== undefined && reorderAt(item).kind === 'share'
       const text =
         item.quantity === 1 && byShare ? `${percentLeft(t.used)}% left` : `${item.quantity} left`
-      return { kind: 'left', tone: 'ok', text }
+      return withGauge({
+        kind: 'left',
+        tone: 'ok',
+        text: item.packSize === undefined ? text : packedStockText(),
+      })
     }
     default:
       return assertNever(state)
