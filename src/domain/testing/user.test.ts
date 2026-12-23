@@ -18,7 +18,7 @@ const syncing = {
   householdId: 'household-1',
   createdAt: '2026-11-15T09:30:00.000Z',
   schemaVersion: CURRENT_SCHEMA_VERSION,
-  userPrefs: { theme: 'dark', scanTipDismissed: false, barcodeLookup: 'ask' },
+  userPrefs: { theme: 'dark', scanTipDismissed: false, barcodeLookup: 'ask', linkLookup: false },
   syncOn: true,
   keySalt: 'ZXhhbXBsZS1zYWx0',
   kdfParams: { algorithm: 'PBKDF2-SHA256', iterations: 600_000, keyLengthBits: 256 },
@@ -84,6 +84,7 @@ describe('User type', () => {
 describe('UserPrefs', () => {
   it('types the preference fields', () => {
     expectTypeOf<UserPrefs['theme']>().toEqualTypeOf<Theme>()
+    expectTypeOf<UserPrefs['linkLookup']>().toEqualTypeOf<boolean>()
   })
 
   it('defaults to the system theme', () => {
@@ -91,6 +92,7 @@ describe('UserPrefs', () => {
       theme: 'system',
       scanTipDismissed: false,
       barcodeLookup: 'ask',
+      linkLookup: false,
     })
   })
 
@@ -111,7 +113,12 @@ describe('newUser', () => {
       householdId: 'household-9',
       createdAt: '2026-11-15T09:30:00.000Z',
       schemaVersion: CURRENT_SCHEMA_VERSION,
-      userPrefs: { theme: 'system', scanTipDismissed: false, barcodeLookup: 'ask' },
+      userPrefs: {
+        theme: 'system',
+        scanTipDismissed: false,
+        barcodeLookup: 'ask',
+        linkLookup: false,
+      },
       syncOn: false,
     })
   })
@@ -146,6 +153,7 @@ describe('mergeUserPrefs', () => {
       theme: 'system',
       scanTipDismissed: false,
       barcodeLookup: 'ask',
+      linkLookup: false,
     })
   })
 
@@ -154,6 +162,7 @@ describe('mergeUserPrefs', () => {
       theme,
       scanTipDismissed: false,
       barcodeLookup: 'ask',
+      linkLookup: false,
     })
   })
 
@@ -162,6 +171,7 @@ describe('mergeUserPrefs', () => {
       theme: 'dark',
       scanTipDismissed: false,
       barcodeLookup: 'ask',
+      linkLookup: false,
     })
   })
 
@@ -192,5 +202,14 @@ describe('the barcode lookup choice', () => {
     expect(mergeUserPrefs({ barcodeLookup: 'on' }).barcodeLookup).toBe('on')
     expect(mergeUserPrefs({ barcodeLookup: 'off' }).barcodeLookup).toBe('off')
     expect(mergeUserPrefs({ barcodeLookup: true }).barcodeLookup).toBe('ask')
+  })
+
+  describe('the link lookup choice', () => {
+    it('defaults off and accepts only a saved boolean', () => {
+      expect(defaultUserPrefs().linkLookup).toBe(false)
+      expect(mergeUserPrefs({ linkLookup: true }).linkLookup).toBe(true)
+      expect(mergeUserPrefs({ linkLookup: false }).linkLookup).toBe(false)
+      expect(mergeUserPrefs({ linkLookup: 'on' }).linkLookup).toBe(false)
+    })
   })
 })

@@ -234,6 +234,7 @@ export function additionsFor(
     if (match) {
       const wasOut = match.quantity <= 0
       item = { ...match, quantity: match.quantity + stock.left }
+      if (!match.link && draft.link) item.link = draft.link
       delete (item as Partial<Item>).updatedAt
       if (!(match.lifeDays !== undefined && match.lifeDays > 0)) item.lifeDays = stock.lifeDays
       if (stock.left > 0 && stock.startedOn !== undefined && (wasOut || !match.startedOn)) {

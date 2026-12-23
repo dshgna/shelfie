@@ -8,6 +8,7 @@ import { useRef, useState } from 'react'
 import { Button, Input, Label, TextField } from 'react-aria-components'
 import type { SettingsRepository } from '../../storage/settings-repository'
 import { BarcodeLookupSetting } from './BarcodeLookupSetting'
+import { LinkLookupSetting } from './LinkLookupSetting'
 import { useAuth } from '../../auth/useAuth'
 import { LogoJar } from '../Header'
 import { Leaves } from '../Leaves'
@@ -47,7 +48,12 @@ function PrivacySection({
           <ChevronIcon />
         </Button>
       </div>
-      {settings && <BarcodeLookupSetting settings={settings} />}
+      {settings && (
+        <>
+          <BarcodeLookupSetting settings={settings} />
+          <LinkLookupSetting settings={settings} />
+        </>
+      )}
     </Section>
   )
 }

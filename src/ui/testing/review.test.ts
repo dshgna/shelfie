@@ -325,6 +325,22 @@ describe('additionsFor', () => {
     expect(additions[0]?.purchase).toMatchObject({ itemId: 'soap', quantity: 2 })
   })
 
+  it('adds a shop link to a matching item only when it has none already', () => {
+    const stored = makeItem({
+      id: 'soap',
+      name: 'Lemon Washing-Up Liquid',
+      brand: 'Brightwell',
+      quantity: 1,
+    })
+    const linked = row({ link: 'https://shop.example/soap?variant=blue' })
+    const first = additionsFor([linked], [stored], 'home', TODAY, ids()).additions[0]?.item
+    expect(first?.link).toBe('https://shop.example/soap?variant=blue')
+
+    const existing = { ...stored, link: 'https://shop.example/old-soap' }
+    const second = additionsFor([linked], [existing], 'home', TODAY, ids()).additions[0]?.item
+    expect(second?.link).toBe('https://shop.example/old-soap')
+  })
+
   it('gives a topped-up item a lifetime and start date when it had none or was out', () => {
     const stored = makeItem({ id: 'soap', name: 'Lemon Washing-Up Liquid', brand: '', quantity: 0 })
     const r = row({ date: plusDays(TODAY, -5) })

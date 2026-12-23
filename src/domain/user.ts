@@ -27,13 +27,15 @@ export interface UserPrefs {
    * question the first time they scan, then 'on' or 'off'. Only 'on' allows a lookup.
    */
   barcodeLookup: BarcodeLookupChoice
+  /** "Look up links online" is an explicit opt-in and defaults off. */
+  linkLookup: boolean
 }
 
 export type BarcodeLookupChoice = 'ask' | 'on' | 'off'
 
 /** Preferences for a new user: follow the device's theme. A new object each time. */
 export function defaultUserPrefs(): UserPrefs {
-  return { theme: 'system', scanTipDismissed: false, barcodeLookup: 'ask' }
+  return { theme: 'system', scanTipDismissed: false, barcodeLookup: 'ask', linkLookup: false }
 }
 
 function isTheme(value: unknown): value is Theme {
@@ -55,6 +57,7 @@ export function mergeUserPrefs(saved: unknown): UserPrefs {
   if (fields.barcodeLookup === 'on' || fields.barcodeLookup === 'off') {
     prefs.barcodeLookup = fields.barcodeLookup
   }
+  if (typeof fields.linkLookup === 'boolean') prefs.linkLookup = fields.linkLookup
   return prefs
 }
 

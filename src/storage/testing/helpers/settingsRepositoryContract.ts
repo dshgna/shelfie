@@ -79,27 +79,52 @@ export function describeSettingsRepositoryContract(
         {
           case: 'missing',
           raw: undefined,
-          expected: { theme: 'system', scanTipDismissed: false, barcodeLookup: 'ask' },
+          expected: {
+            theme: 'system',
+            scanTipDismissed: false,
+            barcodeLookup: 'ask',
+            linkLookup: false,
+          },
         },
         {
           case: 'null',
           raw: null,
-          expected: { theme: 'system', scanTipDismissed: false, barcodeLookup: 'ask' },
+          expected: {
+            theme: 'system',
+            scanTipDismissed: false,
+            barcodeLookup: 'ask',
+            linkLookup: false,
+          },
         },
         {
           case: 'text',
           raw: 'dark',
-          expected: { theme: 'system', scanTipDismissed: false, barcodeLookup: 'ask' },
+          expected: {
+            theme: 'system',
+            scanTipDismissed: false,
+            barcodeLookup: 'ask',
+            linkLookup: false,
+          },
         },
         {
           case: 'an unknown theme',
           raw: { theme: 'sepia' },
-          expected: { theme: 'system', scanTipDismissed: false, barcodeLookup: 'ask' },
+          expected: {
+            theme: 'system',
+            scanTipDismissed: false,
+            barcodeLookup: 'ask',
+            linkLookup: false,
+          },
         },
         {
           case: 'an extra key',
           raw: { theme: 'dark', font: 'big' },
-          expected: { theme: 'dark', scanTipDismissed: false, barcodeLookup: 'ask' },
+          expected: {
+            theme: 'dark',
+            scanTipDismissed: false,
+            barcodeLookup: 'ask',
+            linkLookup: false,
+          },
         },
       ])('user prefs stored as $case read as complete, valid prefs', async ({ raw, expected }) => {
         await subject.writeRawUserPrefs(raw)
@@ -119,18 +144,35 @@ export function describeSettingsRepositoryContract(
     })
 
     describe('updates', () => {
+      it('persists the online link lookup choice', async () => {
+        expect((await repo.updateUserPrefs({ linkLookup: true })).linkLookup).toBe(true)
+        expect((await repo.getUserPrefs()).linkLookup).toBe(true)
+        expect((await repo.updateUserPrefs({ linkLookup: false })).linkLookup).toBe(false)
+      })
+
       it('change the user prefs, return them, and leave the rest of the row alone', async () => {
         const before = await subject.peekUser()
         const result = await repo.updateUserPrefs({ theme: 'dark' })
-        expect(result).toEqual({ theme: 'dark', scanTipDismissed: false, barcodeLookup: 'ask' })
+        expect(result).toEqual({
+          theme: 'dark',
+          scanTipDismissed: false,
+          barcodeLookup: 'ask',
+          linkLookup: false,
+        })
         expect(await repo.getUserPrefs()).toEqual({
           theme: 'dark',
           scanTipDismissed: false,
           barcodeLookup: 'ask',
+          linkLookup: false,
         })
         expect(await subject.peekUser()).toEqual({
           ...before,
-          userPrefs: { theme: 'dark', scanTipDismissed: false, barcodeLookup: 'ask' },
+          userPrefs: {
+            theme: 'dark',
+            scanTipDismissed: false,
+            barcodeLookup: 'ask',
+            linkLookup: false,
+          },
         })
       })
 
@@ -156,6 +198,7 @@ export function describeSettingsRepositoryContract(
           theme: 'system',
           scanTipDismissed: false,
           barcodeLookup: 'ask',
+          linkLookup: false,
         })
         expect(await repo.updateHouseholdPrefs({ reorderDefaultShare: 0.9 })).toEqual({
           reorderDefaultShare: 0.9,
@@ -220,6 +263,7 @@ export function describeSettingsRepositoryContract(
         theme: 'dark',
         scanTipDismissed: false,
         barcodeLookup: 'ask',
+        linkLookup: false,
       })
     })
 
@@ -235,6 +279,7 @@ export function describeSettingsRepositoryContract(
         theme: 'system',
         scanTipDismissed: false,
         barcodeLookup: 'ask',
+        linkLookup: false,
       })
       expect(await repo.getHouseholdPrefs()).toEqual({ reorderDefaultShare: 0.75 })
     })
@@ -259,6 +304,7 @@ export function describeSettingsRepositoryContract(
           theme: 'light',
           scanTipDismissed: false,
           barcodeLookup: 'ask',
+          linkLookup: false,
         })
       })
 
@@ -282,12 +328,14 @@ export function describeSettingsRepositoryContract(
           theme: 'dark',
           scanTipDismissed: false,
           barcodeLookup: 'ask',
+          linkLookup: false,
         })
         expect(after).toHaveBeenCalledTimes(1)
         expect(await repo.getUserPrefs()).toEqual({
           theme: 'dark',
           scanTipDismissed: false,
           barcodeLookup: 'ask',
+          linkLookup: false,
         })
         expect(reported).toHaveBeenCalledTimes(1)
       })

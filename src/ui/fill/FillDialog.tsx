@@ -63,7 +63,8 @@ import type { LookupResult } from '../../lib/barcode/lookup'
 import { rowFromScan, type ScannedCode } from '../../lib/barcode/rows'
 import { scannerForBuild, type BarcodeScannerService } from '../../lib/scanner'
 import { createMemoryBarcodeCache, type BarcodeCacheStore } from '../../storage/barcode-cache'
-import { mockProductLinkReader, type ProductLinkReader } from '../../lib/product-link/reader'
+import type { ProductLinkReader } from '../../lib/product-link/reader'
+import { createAppProductLinkReader } from '../../lib/product-link/client'
 import { ReviewStep } from './ReviewStep'
 import { ScanStep } from './ScanStep'
 
@@ -288,7 +289,7 @@ interface FillDialogProps {
   prepareScreenshot?: Prepare
   /** Upload screenshots: reads one picture (the ai-import function unless a test gives one). */
   readScreenshot?: ReadScreenshot
-  /** Reads a product URL only; the current implementation is a local invented-data mock. */
+  /** Test seam for the device-first product reader. */
   productLinkReader?: ProductLinkReader
 }
 
@@ -313,11 +314,14 @@ export function FillDialog({
   lookup: givenLookup,
   prepareScreenshot = browserPrepare,
   readScreenshot = readScreenshotWithApp,
-  productLinkReader = mockProductLinkReader,
+  productLinkReader: givenProductLinkReader,
 }: FillDialogProps) {
   const wide = useWide()
   const web = useWebLayout()
   const [scanner] = useState(() => (givenScanner === undefined ? scannerForBuild() : givenScanner))
+  const [productLinkReader] = useState(
+    () => givenProductLinkReader ?? createAppProductLinkReader(settings),
+  )
   const [lookup] = useState(
     () =>
       givenLookup ??

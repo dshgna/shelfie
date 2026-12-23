@@ -36,3 +36,20 @@ policy: https://world.openfoodfacts.org/privacy
 
 Product data from Open Food Facts, Open Beauty Facts, Open Pet Food Facts and Open Products Facts
 is available under the Open Database License (ODbL).
+
+## Reading a product link
+
+Shelfie first reads a product name, brand and size from the link itself on your device. It does not
+open or fetch the product page during this step. Tracking parameters are removed, and the cleaned
+shop link is kept on the item so Shop now can open it.
+
+Online link reading is off by default. If you turn on "Look up links online" and press Read link,
+Shelfie's signed-in service receives only that cleaned URL and fetches its public HTTPS page
+without cookies. It checks redirects and refuses private or internal addresses. The service reads
+the page's built-in product details and, if needed, its barcode; it keeps no page, barcode or item
+record. A shop receives a request from Shelfie's service, not your device or account.
+
+If that still does not find a name, Shelfie shows a separate "Ask Shelfie to read this page"
+button. Only after you press it does Shelfie send the page's visible text (not the page or URL) to
+its AI service to identify one product. It does not send other items or your account details, and
+keeps no copy of that text or the AI reply. You can instead type the details yourself.

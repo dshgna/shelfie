@@ -60,6 +60,12 @@ describe('add-items', () => {
     })
   })
 
+  it('carries a cleaned shop link into the review row', () => {
+    const withLink = { ...toner, link: 'https://shop.example/toner?variant=blue' }
+    const result = normRow(rawRow(withLink, '2026-12-08'), '2026-12-08')
+    expect(result.ok && result.draft.link).toBe('https://shop.example/toner?variant=blue')
+  })
+
   it('keeps How many whole and between 1 and 99', () => {
     expect(clampHowMany(0)).toBe(MIN_HOW_MANY)
     expect(clampHowMany(150)).toBe(MAX_HOW_MANY)

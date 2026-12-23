@@ -66,6 +66,7 @@ describe('dexie settings repository', () => {
       theme: 'dark',
       scanTipDismissed: false,
       barcodeLookup: 'ask',
+      linkLookup: false,
     })
     expect(await reopened.getHouseholdPrefs()).toEqual({ reorderDefaultShare: 0.75 })
   })
@@ -80,6 +81,7 @@ describe('dexie settings repository', () => {
       theme: 'light',
       scanTipDismissed: false,
       barcodeLookup: 'ask',
+      linkLookup: false,
     })
     await second.updateHouseholdPrefs({ reorderDefaultShare: 0.5 })
     expect(await first.getHouseholdPrefs()).toEqual({ reorderDefaultShare: 0.5 })

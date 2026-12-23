@@ -4,9 +4,11 @@ import {
   ALL_PER_MINUTE,
   MAX_COUNT,
   MAX_IMAGE_BASE64,
+  MAX_PAGE_TEXT,
   MAX_ITEMS,
   REPORT_ITEMS_TOOL,
   SYSTEM_PROMPT,
+  PAGE_TEXT_PROMPT,
   TEXT_LIMITS,
   TOOL_NAME,
   USER_PER_DAY,
@@ -168,6 +170,35 @@ describe('the request', () => {
 })
 
 describe('what is sent to the provider', () => {
+  it('sends only visible page text after the explicit text request', async () => {
+    const pageText = 'Invented public product page says Meadow Soap, 400 ml.'
+    const { deps, seen } = setup([
+      report({ items: [{ name: 'Meadow Soap', brand: '', size: '400 ml', count: 1 }] }),
+    ])
+    const response = await handleImport(post({ text: pageText }), deps)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      status: 'ok',
+      items: [{ name: 'Meadow Soap', brand: '', size: '400 ml', count: 1 }],
+    })
+    expect(seen).toHaveLength(1)
+    expect(seen[0]?.system).toBe(PAGE_TEXT_PROMPT)
+    expect(JSON.stringify(seen[0])).toContain(pageText)
+    expect(JSON.stringify(seen[0])).not.toContain('invented-user-token')
+    expect(seen[0]?.messages[0]?.content).toEqual([
+      { type: 'text', text: `${pageText}\n\n${PAGE_TEXT_PROMPT}` },
+    ])
+  })
+
+  it('rejects empty or oversized page text without calling the provider', async () => {
+    for (const text of ['', 'x'.repeat(MAX_PAGE_TEXT + 1)]) {
+      const { deps, createMessage } = setup()
+      const response = await handleImport(post({ text }), deps)
+      expect(response.status).toBe(400)
+      expect(createMessage).not.toHaveBeenCalled()
+    }
+  })
+
   it('only the picture and fixed instructions, with the strict report_items tool', async () => {
     const { deps, seen } = setup([report({ items: [] })])
     await handleImport(post(valid), deps)

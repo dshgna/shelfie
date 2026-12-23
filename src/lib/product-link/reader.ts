@@ -1,35 +1,26 @@
-import { isSafeLink } from '../../domain/validate'
+import { cleanProductLink as clean } from '../../domain/product-link'
 
 export interface ProductDetails {
   name: string
   brand: string
   size: string
   shop: string
+  link?: string
+  count?: number
 }
 
 export type ProductLinkResult =
   | { status: 'found'; details: ProductDetails }
   | { status: 'partial'; details: ProductDetails }
-  | { status: 'unreadable' | 'list' | 'sign-in' | 'offline' }
+  | { status: 'needs-ai'; pageText: string }
+  | { status: 'unreadable' | 'list' | 'sign-in' | 'offline' | 'online-off' | 'unavailable' }
 
 export interface ProductLinkReader {
   read(url: string): Promise<ProductLinkResult>
+  ask?(pageText: string): Promise<ProductLinkResult>
 }
 
-const TRACKING_PARAMETER =
-  /^(?:utm_.+|gclid|dclid|fbclid|msclkid|mc_cid|mc_eid|_ga|_gl|igshid|vero_id|yclid|ttclid|irclickid|gbraid|wbraid|srsltid|mkt_tok|_hsenc|_hsmi|epik|ref|ref_.+|tag|affiliate|affid|clickid|campaign|source)$/i
-
-export function cleanProductLink(value: string): string | undefined {
-  const trimmed = value.trim()
-  if (!trimmed.toLowerCase().startsWith('https://') || !isSafeLink(trimmed).ok) return undefined
-
-  const url = new URL(trimmed)
-  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '') return undefined
-  for (const key of [...url.searchParams.keys()]) {
-    if (TRACKING_PARAMETER.test(key)) url.searchParams.delete(key)
-  }
-  return url.toString()
-}
+export const cleanProductLink = clean
 
 const EXAMPLE_DETAILS: ProductDetails = {
   name: 'Calm Leaf Toner',
@@ -38,6 +29,7 @@ const EXAMPLE_DETAILS: ProductDetails = {
   shop: 'Green Grove',
 }
 
+/** Test-only reader. It returns invented details and never accesses a page or network. */
 export const mockProductLinkReader: ProductLinkReader = {
   async read(value) {
     const url = new URL(value)
@@ -49,11 +41,11 @@ export const mockProductLinkReader: ProductLinkReader = {
     }
     if (url.hostname === 'example-shop.com') return { status: 'unreadable' }
     if (url.pathname.includes('/partial/')) {
-      return {
-        status: 'partial',
-        details: { ...EXAMPLE_DETAILS, size: '' },
-      }
+      return { status: 'partial', details: { ...EXAMPLE_DETAILS, size: '' } }
     }
+    return { status: 'found', details: EXAMPLE_DETAILS }
+  },
+  async ask() {
     return { status: 'found', details: EXAMPLE_DETAILS }
   },
 }

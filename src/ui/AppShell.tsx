@@ -330,6 +330,7 @@ export function AppShell({
           key={editorTarget.kind === 'edit' ? editorTarget.item.id : 'new'}
           target={editorTarget}
           repository={repository}
+          settings={settings}
           today={today}
           onClose={(savedId) => {
             // A new item replaces whatever opened the editor (such as a routine Gap card), so

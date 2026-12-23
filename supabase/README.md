@@ -48,13 +48,13 @@ curl -i -X POST "https://<project-ref>.supabase.co/functions/v1/signup" \
   --data-urlencode "form=end"
 ```
 
-### `ai-import` (reading screenshots)
+### `ai-import` (reading screenshots or visible product-page text)
 
-`functions/ai-import/`: Upload screenshots in Fill my shelves (web and phone app) posts one picture per request here, only when the person presses Read: `{"image": "<base64 JPEG>", "mediaType": "image/jpeg"}`, nothing else. The app has already checked the file type, scaled the picture to at most 2000 px on its long edge and re-saved it as JPEG, which drops location and other metadata. The function checks the request (exactly those two keys, a base64 JPEG of at most about 2.2 MB), asks the AI provider to read the products with one call to a strict `report_items` tool (name, brand, size, count; no shelves, prices or personal details), checks and length-limits the reply (at most 40 items, name 80, brand 60, size 30 characters, count 1 to 99) and answers `{"status": "ok", "items": [...]}` or `{"status": "error", "reason": "rate_limited" | "bad_request" | "unreadable" | "upstream" | "unavailable", "retryAfterSeconds"?}`. The app picks shelves on the device (`suggestShelves`).
+`functions/ai-import/`: Upload screenshots posts one JPEG per request here after the person presses Read; alternatively, after separately pressing "Ask Shelfie to read this page", the app posts at most 20 KB of visible page text. The function validates the exact request shape and asks the AI provider to use the strict `report_items` tool with name, brand, size and count only. Page text is treated as untrusted data and the provider gets no URL, account, token, IP or other item. It keeps no page text or reply.
 
 - JWT verification is on (`config.toml`): only signed-in Shelfie users can call it. CORS allows only the origins in the `APP_ORIGINS` secret.
 - Tool choice: current models refuse a forced `tool_choice` (`any` or `tool`) with a 400, so the request uses `auto` with at most one tool call, a strict schema and instructions that name the tool. A reply without the call is asked for once more, then answered as `unreadable`; so are refusals and replies cut off at `max_tokens`.
-- Privacy: the provider receives only the picture and fixed instructions; nothing from the caller (token, IP, headers, file name) is forwarded. It never logs the picture, the reply, the user, the IP, headers or bodies (at most `ai-import: provider failed (<status>)`, `ai-import: no report (<stop reason>)` or `ai-import: not configured`; the SDK's own logging is off), and stores nothing: no table, no storage.
+- Privacy: the provider receives only the chosen JPEG or visible page text and fixed instructions; nothing identifying from the caller is forwarded. It never logs content, the user, the IP, headers or bodies (at most fixed failure/status lines; the SDK's own logging is off), and stores nothing: no table, no storage.
 - Limits, best effort per function instance: 6 screenshots a minute and 100 a day per user (keyed on a hash of the token, in memory only), 60 a minute for everyone. Supabase may run several instances, each with its own counters, so these are not a spend cap: set a monthly spend limit for the API key with the provider as well.
 - The provider SDK is pinned in `functions/ai-import/deno.json` (and, for the tests, as a dev dependency in `package.json`; keep the two versions the same). ESLint lets only this folder import it.
 - The logic is in `logic.ts`, tested by Vitest (`logic.test.ts`); `index.ts` is the Deno entry point.
@@ -85,4 +85,32 @@ Deploy (the owner runs these; select the production project first with `supabase
 supabase link --project-ref <project-ref>
 supabase secrets set APP_ORIGINS="https://homeshelfie.com,capacitor://localhost,https://localhost,http://localhost:5173"
 supabase functions deploy barcode-lookup
+```
+
+### `read-link` (public product-page reading)
+
+`functions/read-link/` accepts exactly `{"url":"<cleaned HTTPS URL>"}` from the signed-in app after
+the user opts in and presses Read link. It checks public DNS addresses before every request and
+redirect, follows at most three redirects manually, sends no cookies or caller headers, and caps
+the complete HTML response at 1 MB and six seconds. It reads JSON-LD Product first, then Open
+Graph, then hands a valid barcode to the existing `barcode-lookup` logic. If those sources do not
+give a name, it returns only bounded visible text to the app for the separate AI action. It stores
+nothing and logs no URL or page content.
+
+- JWT verification is on; CORS uses the existing `APP_ORIGINS` secret.
+- The app removes known tracking parameters before it sends the URL. The function refuses
+  non-HTTPS, internal/private or unresolved hosts, including redirect targets.
+- The edge runtime's standard `fetch` resolves the hostname after validation; DNS is checked again
+  for every hop, but the runtime does not expose a pinned-IP fetch transport here, so DNS rebinding
+  cannot be ruled out completely.
+- `logic.ts` is tested with invented links and pages; `index.ts` supplies Deno DNS and the existing
+  barcode lookup. The HTML parser is pinned in `functions/read-link/deno.json`.
+
+Deploy (the owner runs these; select the production project first with `supabase link`):
+
+```sh
+supabase link --project-ref <project-ref>
+supabase secrets set APP_ORIGINS="https://homeshelfie.com,capacitor://localhost,https://localhost,http://localhost:5173"
+supabase functions deploy read-link
+supabase functions deploy ai-import
 ```

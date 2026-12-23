@@ -12,6 +12,7 @@ import {
   NAME_NEEDED,
   NAME_TOO_LONG,
   PRODUCT_LINK_DUPLICATE,
+  PRODUCT_LINK_ASK_TEXT,
   PRODUCT_LINK_INVALID,
   PRODUCT_LINK_LIST,
   PRODUCT_LINK_OFFLINE,
@@ -81,17 +82,17 @@ afterEach(() => {
 })
 
 describe('Add each item link reading', () => {
-  it('uses the local mock to return invented details without storing a URL', async () => {
+  it('uses the invented mock details and retains the shop URL on the draft', async () => {
     const { user, form } = renderScreen()
     await user.type(input(form, 'Product link (optional)'), 'https://shop.example/product/1')
     await user.click(within(form).getByRole('button', { name: 'Read link' }))
     expect(input(form, 'Name').value).toBe('Calm Leaf Toner')
     expect(input(form, 'Brand').value).toBe('Meadowbrook')
     expect(within(form).getByText('Filled in from Green Grove')).toBeTruthy()
-    expect(input(form, 'Product link (optional)').value).toBe('')
+    expect(input(form, 'Product link (optional)').value).toBe('https://shop.example/product/1')
   })
 
-  it('strips tracking parameters, fills invented details, keeps only details, and shows phone privacy copy', async () => {
+  it('strips tracking parameters, keeps the cleaned shop link, and shows phone privacy copy', async () => {
     const read = vi.fn(async () => ({ status: 'found' as const, details: DETAILS }))
     const onItems = vi.fn()
     const { user, form } = renderScreen({
@@ -110,7 +111,9 @@ describe('Add each item link reading', () => {
 
     expect(read).toHaveBeenCalledTimes(1)
     expect(read).toHaveBeenCalledWith('https://shop.example/product/1?variant=blue')
-    expect(input(form, 'Product link (optional)').value).toBe('')
+    expect(input(form, 'Product link (optional)').value).toBe(
+      'https://shop.example/product/1?variant=blue',
+    )
     expect(input(form, 'Name').value).toBe(DETAILS.name)
     expect(input(form, 'Brand').value).toBe(DETAILS.brand)
     expect(input(form, 'Size').value).toBe(DETAILS.size)
@@ -122,11 +125,33 @@ describe('Add each item link reading', () => {
         name: DETAILS.name,
         brand: DETAILS.brand,
         size: DETAILS.size,
+        link: 'https://shop.example/product/1?variant=blue',
         boughtAt: TODAY,
       }),
     ])
     const saved = vi.mocked(onItems).mock.calls[0]?.[0]?.[0]
-    expect(saved).not.toHaveProperty('link')
+    expect(saved?.link).toBe('https://shop.example/product/1?variant=blue')
+  })
+
+  it('fills only empty fields and asks AI only after a separate button press', async () => {
+    const read = vi.fn(async () => ({
+      status: 'needs-ai' as const,
+      pageText: 'Invented public page text',
+    }))
+    const ask = vi.fn(async () => ({ status: 'found' as const, details: DETAILS }))
+    const { user, form } = renderScreen({ reader: { read, ask } })
+    await user.type(input(form, 'Name'), 'Typed name')
+    await user.type(input(form, 'Product link (optional)'), 'https://shop.example/product/1')
+    await user.click(within(form).getByRole('button', { name: 'Read link' }))
+
+    expect(ask).not.toHaveBeenCalled()
+    expect(input(form, 'Name').value).toBe('Typed name')
+    expect(within(form).getByText(PRODUCT_LINK_ASK_TEXT)).toBeTruthy()
+    await user.click(within(form).getByRole('button', { name: 'Ask Shelfie to read this page' }))
+    expect(ask).toHaveBeenCalledWith('Invented public page text')
+    expect(input(form, 'Name').value).toBe('Typed name')
+    expect(input(form, 'Brand').value).toBe(DETAILS.brand)
+    expect(input(form, 'Size').value).toBe(DETAILS.size)
   })
 
   it('requires a full HTTPS URL and associates the message with the field', async () => {

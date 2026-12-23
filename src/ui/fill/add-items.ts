@@ -20,6 +20,8 @@ export interface AddedItem {
   count: number
   boughtAt: IsoDate
   shelf: Shelf
+  /** The cleaned shop page that should open from Shop now. */
+  link?: string
   /** Shelfie suggested the shelf from the name, or the person picked it: no need to check it. */
   sure: boolean
 }
@@ -53,6 +55,7 @@ export function rawRow(item: AddedItem, today: IsoDate): Record<string, unknown>
     count: item.count,
     date: item.boughtAt || today,
     status: 'delivered',
+    ...(item.link ? { link: item.link } : {}),
     cat: item.shelf.category,
     sub: item.shelf.group,
     confidence: item.sure ? 'high' : 'low',

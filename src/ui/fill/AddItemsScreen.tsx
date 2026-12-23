@@ -50,9 +50,9 @@ export const ADD_TITLE = 'Add each item.'
 export const ADD_LINE =
   "Have a product link? Paste it and I'll fill in the details. I suggest a shelf from the name; tap another to change it."
 export const LINK_PRIVACY =
-  'Links are sent to Shelfie to read the page. Shelfie keeps only the item details.'
+  'Shelfie reads the link on this device first. If you turn on online lookup, only that link is sent to Shelfie. Shelfie keeps only the item details.'
 export const PRODUCT_LINK_INVALID =
-  "That doesn't look like a link. Paste the full address, starting with https://"
+  "That doesn't look like a link. Paste the full address, starting with http:// or https://"
 export const PRODUCT_LINK_UNREADABLE = "Couldn't read that page. Type the details instead."
 export const PRODUCT_LINK_LIST =
   "That page shows a list, not one product. Paste the product's own page."
@@ -60,6 +60,10 @@ export const PRODUCT_LINK_SIGN_IN =
   "That page needs you to sign in, so Shelfie can't read it. Paste the product's public page."
 export const PRODUCT_LINK_OFFLINE =
   "You're offline. Type the details, or try the link again when you're back online."
+export const PRODUCT_LINK_ONLINE_OFF =
+  'Turn on “Look up links online” in Account settings to read this page.'
+export const PRODUCT_LINK_ASK_TEXT = 'The page text will be sent to Shelfie for this one read.'
+export const PRODUCT_LINK_ASK_FAILED = "I couldn't find a name in that link. Type it in."
 export const PRODUCT_LINK_DUPLICATE = "You've already added this item. Change the quantity instead."
 export const NAME_NEEDED = 'Type a name, or paste a link above.'
 export const NAME_TOO_LONG = 'Keep the name under 150 characters.'
@@ -173,6 +177,7 @@ export function AddItemsScreen({
   const [size, setSize] = useState('')
   const [boughtAt, setBoughtAt] = useState(today)
   const [count, setCount] = useState(MIN_HOW_MANY)
+  const [countEdited, setCountEdited] = useState(false)
   const [customShelf, setCustomShelf] = useState('')
   /** The shelf the person chose (a chip or Other shelf); null follows the suggestion. */
   const [picked, setPicked] = useState<Shelf | null>(null)
@@ -182,6 +187,7 @@ export function AddItemsScreen({
   >({})
   const [sizeWarning, setSizeWarning] = useState<string | undefined>()
   const [reading, setReading] = useState(false)
+  const [pageText, setPageText] = useState('')
   const [announcement, setAnnouncement] = useState('')
   const linkRef = useRef<HTMLInputElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
@@ -218,6 +224,7 @@ export function AddItemsScreen({
       linkRef.current?.focus()
       return
     }
+    setProductLink(url)
     setFieldError('link', undefined)
     setReading(true)
     try {
@@ -225,12 +232,19 @@ export function AddItemsScreen({
         typeof navigator !== 'undefined' && !navigator.onLine
           ? { status: 'offline' as const }
           : await reader.read(url)
+      if (result.status === 'needs-ai') {
+        if (result.pageText.trim() === '') setFieldError('link', PRODUCT_LINK_ASK_FAILED)
+        else setPageText(result.pageText)
+        return
+      }
       if (result.status !== 'found' && result.status !== 'partial') {
         const messages = {
           unreadable: PRODUCT_LINK_UNREADABLE,
           list: PRODUCT_LINK_LIST,
           'sign-in': PRODUCT_LINK_SIGN_IN,
           offline: PRODUCT_LINK_OFFLINE,
+          'online-off': PRODUCT_LINK_ONLINE_OFF,
+          unavailable: PRODUCT_LINK_UNREADABLE,
         }
         setFieldError('link', messages[result.status])
         linkRef.current?.focus()
@@ -248,11 +262,13 @@ export function AddItemsScreen({
         linkRef.current?.focus()
         return
       }
-      setName(details.name)
-      setBrand(details.brand)
-      setSize(details.size)
-      setProductLink('')
+      if (name.trim() === '') setName(details.name)
+      if (brand.trim() === '') setBrand(details.brand)
+      if (size.trim() === '') setSize(details.size)
+      if (!countEdited && details.count !== undefined) setCount(clampHowMany(details.count))
+      setProductLink(details.link ?? url)
       setFilledFrom(details.shop)
+      setPageText('')
       setSizeWarning(result.status === 'partial' ? SIZE_MISSING_WARNING : undefined)
       setFieldError('name', undefined)
       setFieldError('size', undefined)
@@ -260,6 +276,35 @@ export function AddItemsScreen({
       console.error('Shelfie: product link reader failed')
       setFieldError('link', PRODUCT_LINK_UNREADABLE)
       linkRef.current?.focus()
+    } finally {
+      setReading(false)
+    }
+  }
+
+  const askShelfie = async () => {
+    if (!pageText || !reader.ask) {
+      setFieldError('link', PRODUCT_LINK_ASK_FAILED)
+      return
+    }
+    setReading(true)
+    setFieldError('link', undefined)
+    try {
+      const result = await reader.ask(pageText)
+      if (result.status !== 'found' && result.status !== 'partial') {
+        setFieldError('link', PRODUCT_LINK_ASK_FAILED)
+        return
+      }
+      const details = result.details
+      if (name.trim() === '') setName(details.name)
+      if (brand.trim() === '') setBrand(details.brand)
+      if (size.trim() === '') setSize(details.size)
+      if (!countEdited && details.count !== undefined) setCount(clampHowMany(details.count))
+      setFilledFrom(details.shop)
+      setSizeWarning(result.status === 'partial' ? SIZE_MISSING_WARNING : undefined)
+      setPageText('')
+    } catch (error) {
+      console.error('Shelfie: product page text reader failed', error)
+      setFieldError('link', PRODUCT_LINK_ASK_FAILED)
     } finally {
       setReading(false)
     }
@@ -297,6 +342,7 @@ export function AddItemsScreen({
       boughtAt,
       shelf: shelf ?? UNSURE_SHELF,
       sure: picked !== null || suggested.length > 0,
+      ...(cleanProductLink(productLink) ? { link: cleanProductLink(productLink) } : {}),
     }
     const next = [...items, item]
     try {
@@ -314,10 +360,12 @@ export function AddItemsScreen({
     setSize('')
     setBoughtAt(today)
     setCount(MIN_HOW_MANY)
+    setCountEdited(false)
     setPicked(null)
     setOtherOpen(false)
     setCustomShelf('')
     setSizeWarning(undefined)
+    setPageText('')
     setErrors({})
     nameRef.current?.focus()
   }
@@ -362,6 +410,7 @@ export function AddItemsScreen({
               setProductLink(value)
               setFilledFrom(undefined)
               setSizeWarning(undefined)
+              setPageText('')
               if (cleanProductLink(value)) setFieldError('link', undefined)
             }}
             placeholder="https://"
@@ -379,6 +428,14 @@ export function AddItemsScreen({
           Read link
         </Button>
       </div>
+      {pageText && (
+        <div className="flex flex-col items-start gap-2">
+          <p className="m-0 text-sm text-muted">{PRODUCT_LINK_ASK_TEXT}</p>
+          <Button onPress={() => void askShelfie()} isDisabled={reading} className={SECONDARY_LG}>
+            Ask Shelfie to read this page
+          </Button>
+        </div>
+      )}
       {!web && privacy}
     </div>
   )
@@ -444,7 +501,10 @@ export function AddItemsScreen({
           />
           <NumberField
             value={count}
-            onChange={(value) => setCount(clampHowMany(value))}
+            onChange={(value) => {
+              setCount(clampHowMany(value))
+              setCountEdited(true)
+            }}
             minValue={MIN_HOW_MANY}
             maxValue={MAX_HOW_MANY}
             step={1}

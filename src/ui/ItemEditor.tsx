@@ -8,6 +8,14 @@ import { Button, Dialog, Form, Heading, Modal, ModalOverlay } from 'react-aria-c
 import type { IsoDate } from '../domain/dates'
 import type { Category, Group, Item } from '../domain/item'
 import type { ItemRepository } from '../storage/repository'
+import type { SettingsRepository } from '../storage/settings-repository'
+import {
+  cleanProductLink,
+  type ProductDetails,
+  type ProductLinkReader,
+} from '../lib/product-link/reader'
+import { createAppProductLinkReader } from '../lib/product-link/client'
+import { suggestShelves } from '../domain/shelf-suggest'
 import {
   MAX_LENGTH,
   buildEdit,
@@ -24,6 +32,15 @@ import {
   type NewResult,
 } from './item-form'
 import { BUTTON, CATEGORY_OPTIONS, DANGER, Field, FieldSelect, SECONDARY } from './fields'
+import {
+  LINK_PRIVACY,
+  PRODUCT_LINK_ASK_FAILED,
+  PRODUCT_LINK_ASK_TEXT,
+  PRODUCT_LINK_INVALID,
+  PRODUCT_LINK_ONLINE_OFF,
+  PRODUCT_LINK_UNREADABLE,
+  SIZE_MISSING_WARNING,
+} from './fill/AddItemsScreen'
 
 // Small screens: the dialog is never taller than the window (inside the notch and home bar). Its
 // fields scroll in their own region, and the buttons stay in view under them.
@@ -84,13 +101,22 @@ function ConfirmDelete({
 interface ItemEditorProps {
   target: EditorTarget
   repository: ItemRepository
+  settings?: SettingsRepository
+  reader?: ProductLinkReader
   today: IsoDate
   /** Called when the dialog closes; `savedId` is the item's id when it was just saved. */
   onClose: (savedId?: string) => void
 }
 
 /** Rendered only while open: mounting opens it, and unmounting returns focus to the trigger. */
-export function ItemEditor({ target, repository, today, onClose }: ItemEditorProps) {
+export function ItemEditor({
+  target,
+  repository,
+  settings,
+  reader,
+  today,
+  onClose,
+}: ItemEditorProps) {
   const editing = target.kind === 'edit' ? target.item : undefined
   const [values, setValues] = useState<FormValues>(() =>
     editing
@@ -105,18 +131,33 @@ export function ItemEditor({ target, repository, today, onClose }: ItemEditorPro
   const [errors, setErrors] = useState<FormErrors>({ fields: {}, other: [] })
   const [saving, setSaving] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [link, setLink] = useState(editing?.link ?? '')
+  const [linkError, setLinkError] = useState('')
+  const [linkSuccess, setLinkSuccess] = useState('')
+  const [linkWarning, setLinkWarning] = useState('')
+  const [pageText, setPageText] = useState('')
+  const [reading, setReading] = useState(false)
+  const [countEdited, setCountEdited] = useState(false)
+  const [productReader] = useState(() => reader ?? createAppProductLinkReader(settings))
   const refs: Record<FormField, RefObject<HTMLInputElement | null>> = {
     name: useRef<HTMLInputElement>(null),
     count: useRef<HTMLInputElement>(null),
     bought: useRef<HTMLInputElement>(null),
     days: useRef<HTMLInputElement>(null),
   }
+  const linkRef = useRef<HTMLInputElement>(null)
 
   const set = (patch: Partial<FormValues>) => setValues((v) => ({ ...v, ...patch }))
   const typical = typicalDays(values, editing?.unit)
   const blankIsTypical = !editing || editing.reorder.kind === 'share'
 
   const save = async () => {
+    const cleanedLink = link.trim() === '' ? undefined : cleanProductLink(link)
+    if (link.trim() !== '' && !cleanedLink) {
+      setLinkError(PRODUCT_LINK_INVALID)
+      linkRef.current?.focus()
+      return
+    }
     const result: EditResult | NewResult = editing
       ? buildEdit(editing, values, today)
       : buildNew(
@@ -133,16 +174,104 @@ export function ItemEditor({ target, repository, today, onClose }: ItemEditorPro
       if (first) refs[first].current?.focus()
       return
     }
+    const item = { ...result.item }
+    if (cleanedLink) item.link = cleanedLink
+    else delete item.link
     setErrors({ fields: {}, other: [] })
     setSaving(true)
     try {
-      if (result.purchase) await repository.putWithPurchase(result.item, result.purchase)
-      else await repository.put(result.item)
-      onClose(result.item.id)
+      if (result.purchase) await repository.putWithPurchase(item, result.purchase)
+      else await repository.put(item)
+      onClose(item.id)
     } catch (error) {
       console.error('Shelfie: could not save the item', error)
       setErrors({ fields: {}, other: ["Couldn't save. Try again."] })
       setSaving(false)
+    }
+  }
+
+  const fillFromDetails = (details: ProductDetails, partial: boolean) => {
+    const blankName = values.name.trim() === ''
+    set({
+      ...(blankName ? { name: details.name } : {}),
+      ...(values.brand.trim() === '' ? { brand: details.brand } : {}),
+      ...(values.size.trim() === '' ? { size: details.size } : {}),
+      ...(!countEdited && details.count !== undefined ? { count: String(details.count) } : {}),
+      ...(blankName && suggestShelves(details.name)[0]
+        ? {
+            category: suggestShelves(details.name)[0]?.category ?? values.category,
+            group: suggestShelves(details.name)[0]?.group ?? values.group,
+          }
+        : {}),
+    })
+    setLink(details.link ?? cleanProductLink(link) ?? link)
+    setLinkSuccess(details.shop)
+    setLinkWarning(partial ? SIZE_MISSING_WARNING : '')
+    setLinkError('')
+    setPageText('')
+  }
+
+  const readLink = async () => {
+    const cleanedLink = cleanProductLink(link)
+    if (!cleanedLink) {
+      setLinkError(PRODUCT_LINK_INVALID)
+      linkRef.current?.focus()
+      return
+    }
+    setLink(cleanedLink)
+    setLinkError('')
+    setReading(true)
+    try {
+      const result =
+        typeof navigator !== 'undefined' && !navigator.onLine
+          ? { status: 'offline' as const }
+          : await productReader.read(cleanedLink)
+      if (result.status === 'needs-ai') {
+        if (result.pageText.trim() === '') setLinkError(PRODUCT_LINK_ASK_FAILED)
+        else setPageText(result.pageText)
+        return
+      }
+      if (result.status === 'found' || result.status === 'partial') {
+        fillFromDetails(result.details, result.status === 'partial')
+        return
+      }
+      setLinkError(
+        result.status === 'online-off'
+          ? PRODUCT_LINK_ONLINE_OFF
+          : result.status === 'offline'
+            ? "You're offline. Type the details, or try the link again when you're back online."
+            : result.status === 'sign-in'
+              ? "That page needs you to sign in, so Shelfie can't read it. Paste the product's public page."
+              : result.status === 'list'
+                ? "That page shows a list, not one product. Paste the product's own page."
+                : PRODUCT_LINK_UNREADABLE,
+      )
+    } catch (error) {
+      console.error('Shelfie: product link reader failed', error)
+      setLinkError(PRODUCT_LINK_UNREADABLE)
+    } finally {
+      setReading(false)
+    }
+  }
+
+  const askShelfie = async () => {
+    if (!pageText || !productReader.ask) {
+      setLinkError(PRODUCT_LINK_ASK_FAILED)
+      return
+    }
+    setReading(true)
+    try {
+      const result = await productReader.ask(pageText)
+      if (result.status === 'found' || result.status === 'partial') {
+        fillFromDetails(result.details, result.status === 'partial')
+      } else {
+        setLinkError(PRODUCT_LINK_ASK_FAILED)
+      }
+    } catch (error) {
+      console.error('Shelfie: product page text reader failed', error)
+      setLinkError(PRODUCT_LINK_ASK_FAILED)
+    } finally {
+      setReading(false)
     }
   }
 
@@ -190,6 +319,56 @@ export function ItemEditor({ target, repository, today, onClose }: ItemEditorPro
             >
               <div className="grid min-w-0 gap-3 md:grid-cols-2">
                 <div className="md:col-span-2">
+                  <div className="flex items-end gap-2">
+                    <div className="min-w-0 flex-1">
+                      <Field
+                        label="Product link (optional)"
+                        value={link}
+                        onChange={(value) => {
+                          setLink(value)
+                          setLinkSuccess('')
+                          setLinkWarning('')
+                          setPageText('')
+                          if (cleanProductLink(value)) setLinkError('')
+                        }}
+                        error={linkError || undefined}
+                        inputRef={linkRef}
+                        maxLength={2048}
+                      />
+                    </div>
+                    <Button
+                      onPress={() => void readLink()}
+                      isDisabled={reading}
+                      className={SECONDARY}
+                    >
+                      Read link
+                    </Button>
+                  </div>
+                  {!linkError && linkWarning && (
+                    <p role="status" className="m-0 mt-1 text-sm font-semibold text-warn">
+                      {linkWarning}
+                    </p>
+                  )}
+                  {!linkError && !linkWarning && linkSuccess && (
+                    <span className="mt-1 inline-flex min-h-8 w-fit items-center rounded-full border border-eu bg-eu-20 px-3 text-sm font-semibold text-sprout-deep">
+                      Filled in from {linkSuccess}
+                    </span>
+                  )}
+                  <p className="m-0 mt-1 text-sm text-muted">{LINK_PRIVACY}</p>
+                  {pageText && (
+                    <div className="mt-2 flex flex-col items-start gap-2">
+                      <p className="m-0 text-sm text-muted">{PRODUCT_LINK_ASK_TEXT}</p>
+                      <Button
+                        onPress={() => void askShelfie()}
+                        isDisabled={reading}
+                        className={SECONDARY}
+                      >
+                        Ask Shelfie to read this page
+                      </Button>
+                    </div>
+                  )}
+                </div>
+                <div className="md:col-span-2">
                   <Field
                     label="Name"
                     value={values.name}
@@ -215,7 +394,10 @@ export function ItemEditor({ target, repository, today, onClose }: ItemEditorPro
                 <Field
                   label={editing ? 'In stock' : 'Count'}
                   value={values.count}
-                  onChange={(count) => set({ count })}
+                  onChange={(count) => {
+                    set({ count })
+                    setCountEdited(true)
+                  }}
                   error={errors.fields.count}
                   inputRef={refs.count}
                   inputMode="numeric"

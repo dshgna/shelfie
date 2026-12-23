@@ -246,7 +246,7 @@ test('Add each item opens its Add and Review screen on the phone', async ({ page
   await expect(form.getByRole('textbox', { name: 'Product link (optional)' })).toBeVisible()
   await expect(
     form.getByText(
-      'Links are sent to Shelfie to read the page. Shelfie keeps only the item details.',
+      'Shelfie reads the link on this device first. If you turn on online lookup, only that link is sent to Shelfie. Shelfie keeps only the item details.',
     ),
   ).toBeVisible()
 })
@@ -263,12 +263,14 @@ test('Read link fills invented details through the local reader', async ({ page 
   }
   const form = dialog.getByRole('region', { name: 'Add an item' })
   const link = form.getByRole('textbox', { name: 'Product link (optional)' })
-  await link.fill('https://shop.example/product/1?utm_source=mail&gclid=tracking')
+  await link.fill(
+    'https://green-grove.example/products/calm-leaf-toner-200ml?utm_source=mail&gclid=tracking',
+  )
   await form.getByRole('button', { name: 'Read link' }).click()
   await expect(form.getByRole('textbox', { name: 'Name' })).toHaveValue('Calm Leaf Toner')
-  await expect(form.getByRole('textbox', { name: 'Brand' })).toHaveValue('Meadowbrook')
+  await expect(form.getByRole('textbox', { name: 'Size' })).toHaveValue('200 ml')
   await expect(form.getByText('Filled in from Green Grove')).toBeVisible()
-  await expect(link).toHaveValue('')
+  await expect(link).toHaveValue('https://green-grove.example/products/calm-leaf-toner-200ml')
 })
 
 test('web Fill screens have 5% side margins at 1280px', async ({ page, isMobile }) => {

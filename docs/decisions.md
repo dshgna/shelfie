@@ -8,6 +8,10 @@ Newest first. One line per decision, with the reason.
 - **Named device list needs its own table; decide with Productionising.** The Supabase client can't list a user's sessions, so Account settings shows only this device and "Sign out other devices".
 - **TODO: the analytics and privacy switches.** Account settings links to "Analytics and privacy", which is a placeholder with the heading only until the switches are built.
 
+## 23 Dec 2026
+
+- **Product links are read in three steps, with online reading off by default.** Step 1 parses only the safe link on-device; the cleaned shop URL is kept on the item for Shop now. Step 2 runs only when "Look up links online" is on and the person presses Read link: the signed-in `read-link` function fetches one HTTPS public page without cookies, checks each redirect and resolved address, caps it at 1 MB and 6 seconds, and reads JSON-LD Product, then Open Graph, then a barcode through `barcode-lookup`. It stores and logs no page content. If no name is found, the function returns visible text to the device; Step 3 sends only that text to `ai-import` after the separate "Ask Shelfie to read this page" tap. No product page is fetched by the app.
+
 ## 8 Dec 2026
 
 - **Upload screenshots works, on the web and in the phone app** (owner, 8 Dec 2026). It is on in every build; the other Planned methods are unchanged. The web screen follows design 2c; the phone screen has Upload from Photos (the phone's own picker), thumbnails, the tip and privacy lines, and Read kept in view at the bottom. On the device each file's type is checked from its first bytes (PNG, JPEG or WebP), then it is scaled to at most 2000 px and re-saved as JPEG, which drops location data. Read sends one picture per request through the app's Supabase client to the new `ai-import` function (JWT on, per-user limits, no logs or storage), which asks the AI provider for a `report_items` tool call with only name, brand, size and count. Shelves are picked on the device with `suggestShelves`. Errors keep the pictures, and Read again sends only the ones not read yet. This is the one case where a picture leaves the device (CLAUDE.md, AI import).
