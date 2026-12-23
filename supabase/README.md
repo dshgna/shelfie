@@ -50,25 +50,51 @@ curl -i -X POST "https://<project-ref>.supabase.co/functions/v1/signup" \
 
 ### `ai-import` (reading screenshots or visible product-page text)
 
-`functions/ai-import/`: Upload screenshots posts one JPEG per request here after the person presses Read; alternatively, after separately pressing "Ask Shelfie to read this page", the app posts at most 20 KB of visible page text. The function validates the exact request shape and asks the AI provider to use the strict `report_items` tool with name, brand, size and count only. Page text is treated as untrusted data and the provider gets no URL, account, token, IP or other item. It keeps no page text or reply.
+`functions/ai-import/`: Upload screenshots posts one JPEG per request here after the person presses Read; alternatively, after separately pressing "Ask Shelfie to read this page", the app posts at most 20 KB of visible page text. A provider-neutral reader interface returns Shelfie's raw rows and token usage. The shared `prompt_v1.ts` contains the instructions, field list and JSON Schema; provider-specific request and reply handling lives in adapters under `providers/`. Page text is treated as untrusted data and the provider gets no URL, account, token, IP or other item. The function validates and length-limits every returned field and keeps no page text or reply.
 
 - JWT verification is on (`config.toml`): only signed-in Shelfie users can call it. CORS allows only the origins in the `APP_ORIGINS` secret.
-- Tool choice: current models refuse a forced `tool_choice` (`any` or `tool`) with a 400, so the request uses `auto` with at most one tool call, a strict schema and instructions that name the tool. A reply without the call is asked for once more, then answered as `unreadable`; so are refusals and replies cut off at `max_tokens`.
-- Privacy: the provider receives only the chosen JPEG or visible page text and fixed instructions; nothing identifying from the caller is forwarded. It never logs content, the user, the IP, headers or bodies (at most fixed failure/status lines; the SDK's own logging is off), and stores nothing: no table, no storage.
+- The provider is selected by `AI_IMPORT_PROVIDER` (`anthropic` or `openai-compatible`) and its model by `AI_IMPORT_MODEL`. There is no fallback chain: a missing or invalid provider configuration makes the function unavailable. Both adapters use the shared strict JSON Schema, retry one unreadable screenshot reply once, and map provider errors to the same internal reasons (`rate_limited`, `unreadable`, `upstream`, `too_large`).
+- Privacy: the provider receives only the chosen JPEG or visible page text and fixed instructions; nothing identifying from the caller is forwarded. It never logs content, the user, the IP, headers or bodies (at most fixed failure/status lines), and stores nothing: no table, no storage.
 - Limits, best effort per function instance: 6 screenshots a minute and 100 a day per user (keyed on a hash of the token, in memory only), 60 a minute for everyone. Supabase may run several instances, each with its own counters, so these are not a spend cap: set a monthly spend limit for the API key with the provider as well.
-- The provider SDK is pinned in `functions/ai-import/deno.json` (and, for the tests, as a dev dependency in `package.json`; keep the two versions the same). ESLint lets only this folder import it.
 - The logic is in `logic.ts`, tested by Vitest (`logic.test.ts`); `index.ts` is the Deno entry point.
 
-Secrets: `ANTHROPIC_API_KEY` (the provider key, never in this repo or a `VITE_` variable), `AI_IMPORT_MODEL` (the model id; the function answers `unavailable` without it) and `APP_ORIGINS` (shared with `barcode-lookup`).
+Set the secrets for exactly the selected adapter; keys and endpoints must never be put in the app or a `VITE_` variable:
 
-Deploy (the owner runs these; select the project first with `supabase link`):
+| `AI_IMPORT_PROVIDER` | Required secrets                                                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `anthropic`          | `AI_IMPORT_MODEL`, `ANTHROPIC_API_KEY`                                                                                         |
+| `openai-compatible`  | `AI_IMPORT_MODEL`, `OPENAI_COMPATIBLE_BASE_URL` (HTTPS API base URL, such as one ending in `/v1`), `OPENAI_COMPATIBLE_API_KEY` |
+
+`APP_ORIGINS` is shared with `barcode-lookup`. For a manual comparison, send either invented text sample in `functions/ai-import/testing/provider-samples.ts` to the function with a signed-in user's JWT, switch the provider secrets, redeploy, and compare the returned `items` with that sample's `expectedRows`. For example:
+
+```sh
+curl -sS -X POST "https://<project-ref>.supabase.co/functions/v1/ai-import" \
+  -H "apikey: <anon key>" \
+  -H "Authorization: Bearer <signed-in user's JWT>" \
+  -H "Content-Type: application/json" \
+  --data '{"text":"Product: Meadow Soap by Green Field. Size: 250 ml. A single bar for daily use."}'
+```
+
+The saved-reply adapter contract tests do not require provider credentials.
+
+Deploy or switch adapters (the owner runs these; select the project first with `supabase link`):
 
 ```sh
 supabase link --project-ref <project-ref>
-supabase secrets set ANTHROPIC_API_KEY=<key> AI_IMPORT_MODEL=<model id>
+supabase secrets set AI_IMPORT_PROVIDER=anthropic AI_IMPORT_MODEL=<model id> ANTHROPIC_API_KEY=<key>
 supabase secrets set APP_ORIGINS="https://homeshelfie.com,capacitor://localhost,https://localhost,http://localhost:5173"
 supabase functions deploy ai-import
 ```
+
+For the OpenAI-compatible adapter, set its selection, model, HTTPS endpoint and key instead, then redeploy the same function:
+
+```sh
+supabase secrets set AI_IMPORT_PROVIDER=openai-compatible AI_IMPORT_MODEL=<model id>
+supabase secrets set OPENAI_COMPATIBLE_BASE_URL=<https base URL> OPENAI_COMPATIBLE_API_KEY=<key>
+supabase functions deploy ai-import
+```
+
+Changing the secrets and redeploying is sufficient; no app release is needed. When switching, set the new provider's required secrets before deploying. Unused provider secrets can be removed with `supabase secrets unset <secret-name>`.
 
 ### `barcode-lookup` (product names for scanned barcodes)
 

@@ -10,6 +10,7 @@ Newest first. One line per decision, with the reason.
 
 ## 23 Dec 2026
 
+- **The `ai-import` provider is replaceable without an app release.** One shared `prompt_v1` and reader contract feed explicit Anthropic or OpenAI-compatible adapters, selected by Supabase secrets with no fallback. Both return the same checked raw-row shape and usage fields, map failures to provider-neutral reasons, and send no caller identifiers. Provider switches are secrets plus an Edge Function redeploy; the app contract and its limits stay unchanged.
 - **Product links are read in three steps, with online reading off by default.** Step 1 parses only the safe link on-device; the cleaned shop URL is kept on the item for Shop now. Step 2 runs only when "Look up links online" is on and the person presses Read link: the signed-in `read-link` function fetches one HTTPS public page without cookies, checks each redirect and resolved address, caps it at 1 MB and 6 seconds, and reads JSON-LD Product, then Open Graph, then a barcode through `barcode-lookup`. It stores and logs no page content. If no name is found, the function returns visible text to the device; Step 3 sends only that text to `ai-import` after the separate "Ask Shelfie to read this page" tap. No product page is fetched by the app.
 
 ## 8 Dec 2026
