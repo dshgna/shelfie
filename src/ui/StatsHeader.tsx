@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Button } from 'react-aria-components'
 import { Mascot, type Mood } from './Mascot'
 import { FILL_BUTTON_PHONE_ID, MainActions } from './MainActions'
@@ -27,6 +28,50 @@ const WEB_LABEL: Record<Mood, string> = {
 
 const CHIP =
   'inline-flex min-h-[44px] items-center gap-2 rounded-full border border-chip-line bg-chip-bg py-0 pr-3 pl-2.5 font-semibold whitespace-nowrap text-warn hover:underline hover:underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+
+export function EmptyWelcome({ onFill }: { onFill: () => void }) {
+  const headingId = useId()
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="hidden min-h-[220px] items-center gap-8 rounded-3xl border border-line bg-surface px-6 py-6 md:flex md:px-10 md:py-7 lg:col-span-2"
+    >
+      <div
+        role="img"
+        aria-label="Shelfie, smiling"
+        className="flex w-[170px] flex-none justify-center"
+      >
+        <Mascot mood="happy" gauge={100} onLedge className="w-full" />
+      </div>
+      <div className="flex min-w-0 flex-col items-start gap-3">
+        <h2
+          id={headingId}
+          className="m-0 font-display text-3xl leading-tight font-semibold md:text-[34px]"
+        >
+          Your shelves are empty
+        </h2>
+        <p className="m-0 text-base text-muted md:text-lg">
+          Add your first items to get started. It only takes a couple of minutes.
+        </p>
+        <Button
+          onPress={onFill}
+          className="mt-1 inline-flex min-h-[56px] items-center justify-center gap-2 rounded-xl border border-accent bg-accent px-6 text-lg font-semibold text-surface hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            aria-hidden="true"
+            className="fill-none stroke-current [stroke-width:2] [stroke-linecap:round]"
+          >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          Fill my shelves
+        </Button>
+      </div>
+    </section>
+  )
+}
 
 interface StatsHeaderProps {
   total: number

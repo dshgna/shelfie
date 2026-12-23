@@ -16,5 +16,5 @@ export const SECTIONS: readonly Section[] = [
   { key: 'personal', label: 'Personal Care', categories: ['skincare', 'hair', 'beauty', 'dental'] },
   { key: 'home', label: 'Home Care', categories: ['household', 'kitchen', 'bathroom'] },
   { key: 'laundry', label: 'Laundry', categories: ['laundry'] },
-  { key: 'health', label: 'Health & Personal', categories: ['health'] },
+  { key: 'health', label: 'Health', categories: ['health'] },
 ]

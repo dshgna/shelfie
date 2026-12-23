@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Button, Input, Label, SearchField } from 'react-aria-components'
 import { AccountMenu } from './account/AccountMenu'
+import { useWebLayout } from './fill/web-layout'
 import { MainActions } from './MainActions'
 
 /** The small jar beside the wordmark (the design canvas's logo mark, no ledge). */
@@ -46,6 +47,7 @@ interface HeaderProps {
   onShopNow: () => void
   onFill: () => void
   onOpenAccount: () => void
+  searchDisabled?: boolean
 }
 
 function SearchIcon() {
@@ -70,8 +72,18 @@ function SearchIcon() {
  * card and the account menu is under "More" in the bottom bar. No theme button: the app follows
  * the device's theme.
  */
-export function Header({ query, onQueryChange, onShopNow, onFill, onOpenAccount }: HeaderProps) {
+export function Header({
+  query,
+  onQueryChange,
+  onShopNow,
+  onFill,
+  onOpenAccount,
+  searchDisabled = false,
+}: HeaderProps) {
   const [searchOpen, setSearchOpen] = useState(false)
+  const webLayout = useWebLayout()
+  const disabledOnWeb = searchDisabled && webLayout
+  const disabledHintId = useId()
   const searchShown = searchOpen || query !== ''
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -93,18 +105,26 @@ export function Header({ query, onQueryChange, onShopNow, onFill, onOpenAccount 
         <SearchIcon />
       </Button>
       <SearchField
+        isDisabled={disabledOnWeb}
         value={query}
         onChange={onQueryChange}
         autoFocus={searchOpen}
-        className={`${searchShown ? 'flex' : 'hidden'} h-auto min-h-[44px] w-full items-center gap-2 rounded-xl border border-edge bg-surface px-3 text-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent md:flex md:w-[300px]`}
+        className={`${searchShown ? 'flex' : 'hidden'} h-auto min-h-[44px] w-full items-center gap-2 rounded-xl border border-edge bg-surface px-3 text-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent data-disabled:cursor-not-allowed data-disabled:bg-surface-2 data-disabled:opacity-75 md:flex md:w-[300px]`}
       >
         <Label className="sr-only">Search</Label>
         <SearchIcon />
         <Input
           placeholder="Search items, shelves or notes"
-          className="-my-px min-w-0 flex-1 self-stretch bg-transparent text-[max(1rem,16px)] text-ink outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+          aria-disabled={disabledOnWeb || undefined}
+          aria-describedby={disabledOnWeb ? disabledHintId : undefined}
+          className="-my-px min-w-0 flex-1 self-stretch bg-transparent text-[max(1rem,16px)] text-ink outline-none placeholder:text-muted data-disabled:cursor-not-allowed data-disabled:text-muted [&::-webkit-search-cancel-button]:hidden"
         />
       </SearchField>
+      {disabledOnWeb && (
+        <span id={disabledHintId} className="sr-only">
+          Add an item to enable search.
+        </span>
+      )}
       <div className="hidden md:flex">
         <MainActions onFill={onFill} onShopNow={onShopNow} />
       </div>

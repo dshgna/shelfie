@@ -226,9 +226,9 @@ export async function openSignedIn(
 // (Shelves, Shopping list), a search field and the account button. Hidden controls are not in
 // the accessibility tree, so each helper finds the one that is showing.
 
-/** The signed-in home page's summary card: there once the shelves have loaded. */
+/** The signed-in home page: there once the shelves have loaded, including the empty welcome. */
 export function shelvesShown(page: Page) {
-  return page.getByRole('region', { name: 'Summary' })
+  return page.locator('[data-scroll-region] main')
 }
 
 /** Shows the shelves or the shopping list, through the bottom bar (phone) or the page tabs. */

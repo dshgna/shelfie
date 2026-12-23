@@ -22,8 +22,9 @@ import { Shelves } from './Shelves'
 import { ShoppingTab, type ShoppingState } from './ShoppingTab'
 import type { ShoppingLine } from './shopping'
 import { shelvesFor } from './shelf-view'
-import { StatsHeader } from './StatsHeader'
+import { EmptyWelcome, StatsHeader } from './StatsHeader'
 import { useFirstRunFill } from './first-run'
+import { useWebLayout } from './fill/web-layout'
 import { Loading } from './Loading'
 import { focusFillButton } from './MainActions'
 import { recordStep } from './steps'
@@ -84,6 +85,7 @@ export function AppShell({
   onOpenAccount = () => {},
 }: AppShellProps) {
   const { items, loaded } = useItems(repository, householdId)
+  const webLayout = useWebLayout()
   const changeQuantity = useChangeQuantity(repository)
   const [page, setPage] = useState<Page>('inventory')
   const [editorTarget, setEditorTarget] = useState<EditorTarget | null>(null)
@@ -180,21 +182,26 @@ export function AppShell({
             onShopNow={() => setPage('shopping')}
             onFill={() => setFillOpen(true)}
             onOpenAccount={onOpenAccount}
+            searchDisabled={items.length === 0}
           />
         </div>
       </div>
       <div data-scroll-region className="relative min-h-0 flex-1 overflow-y-auto md:safe-bottom">
         <main className="mx-auto flex max-w-[70rem] flex-col gap-3.5 px-4 pb-14 md:gap-5 md:px-8">
           <div className="grid grid-cols-1 gap-3.5 md:gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-            <StatsHeader
-              total={items.length}
-              restock={stats.restock}
-              expiring={stats.expiring}
-              attention={stats.attention}
-              onShow={show}
-              onFill={() => setFillOpen(true)}
-              onShopNow={() => setPage('shopping')}
-            />
+            {webLayout && items.length === 0 ? (
+              <EmptyWelcome onFill={() => setFillOpen(true)} />
+            ) : (
+              <StatsHeader
+                total={items.length}
+                restock={stats.restock}
+                expiring={stats.expiring}
+                attention={stats.attention}
+                onShow={show}
+                onFill={() => setFillOpen(true)}
+                onShopNow={() => setPage('shopping')}
+              />
+            )}
             <UpNext items={items} today={today} />
           </div>
           <Tabs selectedKey={page} onSelectionChange={(key: Key) => setPage(key as Page)}>

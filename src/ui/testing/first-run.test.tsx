@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // First run: empty shelves open Fill my shelves once, as soon as the items have loaded.
 
-import { act, renderHook, screen } from '@testing-library/react'
+import { act, renderHook, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createMemoryItemRepository } from '../../storage/memory-repository'
 import { AppShell } from '../AppShell'
@@ -76,6 +76,54 @@ describe('AppShell on start', () => {
     expect(screen.getByRole('status').textContent).toBe('Loading')
     expect(await screen.findByRole('dialog', { name: 'Fill my shelves' })).toBeTruthy()
     expect(screen.getByText('How do you want to fill your shelves?')).toBeTruthy()
+  })
+
+  it('shows the web welcome on empty shelves, disables search accessibly, and opens Fill my shelves', async () => {
+    setWide(true)
+    const { user } = renderWithAuth(
+      <AppShell repository={repository(false)} householdId={SEED_HOUSEHOLD_ID} />,
+    )
+    const firstRun = await screen.findByRole('dialog', { name: 'Fill my shelves' })
+    await user.click(within(firstRun).getByRole('button', { name: 'Close Fill my shelves' }))
+
+    const welcome = screen.getByRole('region', { name: 'Your shelves are empty' })
+    expect(within(welcome).getByRole('heading', { level: 2 })).toBeTruthy()
+    expect(
+      within(welcome).getByText(
+        'Add your first items to get started. It only takes a couple of minutes.',
+      ),
+    ).toBeTruthy()
+    expect(screen.getByText(/A blank shelf!/)).toBeTruthy()
+
+    const search = screen.getByRole('searchbox', { name: 'Search' })
+    expect(search.hasAttribute('disabled')).toBe(true)
+    expect(search.getAttribute('aria-disabled')).toBe('true')
+    const hintId = search.getAttribute('aria-describedby')
+    expect(hintId).toBeTruthy()
+    expect(document.getElementById(hintId ?? '')?.textContent).toBe('Add an item to enable search.')
+
+    await user.click(within(welcome).getByRole('button', { name: 'Fill my shelves' }))
+    expect(await screen.findByRole('dialog', { name: 'Fill my shelves' })).toBeTruthy()
+  })
+
+  it('returns to the normal status card and enables search when the first item is added', async () => {
+    setWide(true)
+    const repo = repository(false)
+    const { user } = renderWithAuth(<AppShell repository={repo} householdId={SEED_HOUSEHOLD_ID} />)
+    const firstRun = await screen.findByRole('dialog', { name: 'Fill my shelves' })
+    await user.click(within(firstRun).getByRole('button', { name: 'Close Fill my shelves' }))
+    await screen.findByRole('region', { name: 'Your shelves are empty' })
+
+    const item = seedItems(TODAY)[0]
+    expect(item).toBeDefined()
+    if (!item) throw new Error('Expected an invented seed item for this test.')
+    await act(async () => {
+      await repo.put(item)
+    })
+
+    expect(await screen.findByRole('region', { name: 'Summary' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Your shelves are empty' })).toBeNull()
+    expect(screen.getByRole('searchbox', { name: 'Search' }).hasAttribute('disabled')).toBe(false)
   })
 
   it('shelves with items: the shelves, no Fill my shelves', async () => {

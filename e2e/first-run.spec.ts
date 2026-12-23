@@ -135,7 +135,8 @@ test('Close shows the empty Shelves screen; a reload shows Fill my shelves again
   const dialog = await startNewAccount(page)
   await dialog.getByRole('button', { name: 'Close Fill my shelves' }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole('region', { name: 'Summary' })).toBeVisible()
+  const emptyHome = (page.viewportSize()?.width ?? 0) >= 768 ? 'Your shelves are empty' : 'Summary'
+  await expect(page.getByRole('region', { name: emptyHome })).toBeVisible()
   await expect(page.getByText(/A blank shelf!/)).toBeVisible()
   await page.reload()
   await expect(dialogOf(page).getByText(QUESTION)).toBeVisible()
@@ -188,5 +189,9 @@ test('Escape closes it, and focus goes to the Fill my shelves button', async ({ 
     })
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Fill my shelves' })).toBeFocused()
+  const fillButtonId =
+    (page.viewportSize()?.width ?? 0) >= 768
+      ? '#fill-my-shelves-button'
+      : '#fill-my-shelves-button-phone'
+  await expect(page.locator(fillButtonId)).toBeFocused()
 })

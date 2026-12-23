@@ -18,7 +18,7 @@ export const CATEGORY_LABELS: Readonly<Record<Category, string>> = {
   kitchen: 'Kitchen',
   bathroom: 'Bathroom',
   laundry: 'Laundry',
-  health: 'Health & Personal',
+  health: 'Health',
 }
 
 export interface View {

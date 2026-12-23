@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { openSignedIn } from './fake-supabase'
+import { addOneItem } from './fill-helpers'
 
 test('main actions are the same size: 168px on web, equal halves on phone', async ({ page }) => {
   await openSignedIn(page)
@@ -32,6 +33,57 @@ test('Fill my shelves opens its dialog, which closes back to the button', async 
   await dialog.getByRole('button', { name: 'Close Fill my shelves' }).click()
   await expect(dialog).toBeHidden()
   await expect(open).toBeFocused()
+})
+
+test('web empty shelves show the welcome card and disable search until an item is added', async ({
+  page,
+}, testInfo) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 768, 'web-only empty state')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openSignedIn(page, '/app/?empty')
+
+  const firstRun = page.getByRole('dialog', { name: 'Fill my shelves' })
+  await firstRun.getByRole('button', { name: 'Close Fill my shelves' }).click()
+  const welcome = page.getByRole('region', { name: 'Your shelves are empty' })
+  await expect(welcome).toBeVisible()
+  await expect(
+    welcome.getByRole('heading', { name: 'Your shelves are empty', level: 2 }),
+  ).toBeVisible()
+  await expect(welcome).toContainText(
+    'Add your first items to get started. It only takes a couple of minutes.',
+  )
+  await expect(page.getByText(/A blank shelf!/)).toBeVisible()
+  await expect(page.getByRole('tab', { name: /^Health 0$/ })).toBeVisible()
+
+  const search = page.getByRole('searchbox', { name: 'Search' })
+  await expect(search).toBeDisabled()
+  await expect(search).toHaveAttribute('aria-disabled', 'true')
+  await expect(search).toHaveAccessibleDescription('Add an item to enable search.')
+  await page.screenshot({ path: testInfo.outputPath('shelves-empty-1280.png'), fullPage: true })
+
+  await welcome.getByRole('button', { name: 'Fill my shelves' }).click()
+  await expect(page.getByRole('dialog', { name: 'Fill my shelves' })).toBeVisible()
+})
+
+test('the web welcome switches to the normal status card after adding the first item', async ({
+  page,
+}) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 768, 'web-only empty state')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openSignedIn(page, '/app/?empty&methods=add')
+
+  const firstRun = page.getByRole('dialog', { name: 'Fill my shelves' })
+  await firstRun.getByRole('button', { name: 'Close Fill my shelves' }).click()
+  const welcome = page.getByRole('region', { name: 'Your shelves are empty' })
+  await expect(welcome).toBeVisible()
+  await welcome.getByRole('button', { name: 'Fill my shelves' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Fill my shelves' })
+  await addOneItem(page, dialog, { name: 'Bamboo Toothbrush', count: 1, shelf: 'Dental' })
+
+  await expect(page.getByRole('button', { name: 'Open Bamboo Toothbrush to edit' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Summary' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Your shelves are empty' })).toHaveCount(0)
+  await expect(page.getByRole('searchbox', { name: 'Search' })).toBeEnabled()
 })
 
 test('shelf sections are tabs; there is no filter row (home page design, 28 Nov 2026)', async ({
