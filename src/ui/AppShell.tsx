@@ -175,7 +175,7 @@ export function AppShell({
     <div className="flex h-dvh flex-col safe-x">
       <Leaves />
       <div className="flex-none safe-top">
-        <div className="mx-auto max-w-[70rem] px-4 pt-3.5 pb-3.5 md:px-8 md:pt-8 md:pb-5">
+        <div className="mx-auto w-full max-w-[70rem] px-4 pt-3.5 pb-3.5 md:w-[90%] md:max-w-none md:px-0 md:pt-8 md:pb-5">
           <Header
             query={query}
             onQueryChange={setQuery}
@@ -187,7 +187,7 @@ export function AppShell({
         </div>
       </div>
       <div data-scroll-region className="relative min-h-0 flex-1 overflow-y-auto md:safe-bottom">
-        <main className="mx-auto flex max-w-[70rem] flex-col gap-3.5 px-4 pb-14 md:gap-5 md:px-8">
+        <main className="mx-auto flex w-full max-w-[70rem] flex-col gap-3.5 px-4 pb-14 md:w-[90%] md:max-w-none md:gap-5 md:px-0">
           <div className="grid grid-cols-1 gap-3.5 md:gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
             {webLayout && items.length === 0 ? (
               <EmptyWelcome onFill={() => setFillOpen(true)} />

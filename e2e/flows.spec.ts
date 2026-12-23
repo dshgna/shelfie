@@ -20,8 +20,8 @@ const reviewRow = (dialog: Locator, name: string): Locator =>
     .locator('li')
     .filter({ has: dialog.page().getByRole('button', { name: `Edit details of ${name}` }) })
 
-// Paste and Add each item are Planned until they ship; the e2e build's switch turns them on.
-const WITH_METHODS = '/app/?methods=paste,add'
+// Paste is enabled by the e2e build's switch; Add each item is available in every build.
+const WITH_METHODS = '/app/?methods=paste'
 
 async function openReview(page: Page): Promise<Locator> {
   await openSignedIn(page, WITH_METHODS)

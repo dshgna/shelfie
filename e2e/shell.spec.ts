@@ -54,6 +54,12 @@ test('web empty shelves show the welcome card and disable search until an item i
   )
   await expect(page.getByText(/A blank shelf!/)).toBeVisible()
   await expect(page.getByRole('tab', { name: /^Health 0$/ })).toBeVisible()
+  const viewportWidth = page.viewportSize()?.width ?? 0
+  for (const selector of ['header', '[data-scroll-region] main']) {
+    const box = await page.locator(selector).boundingBox()
+    expect(box?.x).toBeCloseTo(viewportWidth * 0.05, 0)
+    expect(box?.width).toBeCloseTo(viewportWidth * 0.9, 0)
+  }
 
   const search = page.getByRole('searchbox', { name: 'Search' })
   await expect(search).toBeDisabled()

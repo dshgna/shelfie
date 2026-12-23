@@ -13,10 +13,15 @@ import { seedExamplesForE2e, shouldSeedExamples } from '../seed'
 import { createMemoryItemRepository } from '../../storage/memory-repository'
 
 describe('the import methods', () => {
-  it('are Planned until their features ship; Upload screenshots works in every build', () => {
+  it('marks Upload screenshots as always available and enables Add each item in every build', () => {
     expect(
       IMPORT_METHODS.filter((method) => method.status === 'now').map((method) => method.id),
     ).toEqual(['screenshots'])
+    for (const native of [false, true]) {
+      expect(
+        methodsFor(false, builtInMethods(native)).find((method) => method.id === 'add')?.status,
+      ).toBe('now')
+    }
   })
 
   it('have the design names, and never say "Coming soon"', () => {
@@ -51,8 +56,9 @@ describe('the import methods', () => {
     expect(scanIn(false, true)).toBe('now')
     expect(scanIn(false, false)).toBe('planned')
     expect(scanIn(true, false)).toBe('planned')
-    // Nothing else is switched on by the phone app.
-    expect([...builtInMethods(true)]).toEqual(['scan'])
+    // Add each item is also on in both builds.
+    expect([...builtInMethods(true)]).toEqual(['scan', 'add'])
+    expect([...builtInMethods(false)]).toEqual(['add'])
   })
 
   it('the phone lists Scan first; the web lists it last', () => {

@@ -201,7 +201,7 @@ export async function fakeSupabase(
 /**
  * Opens the app and signs in through the sign-in screen, with the fake backend. The e2e build puts
  * invented example items into the account's empty shelves (src/ui/seed.ts), so it opens on the
- * shelves. `path` can add the e2e build's switches, such as `/app/?methods=paste,add`.
+ * shelves. `path` can add the e2e build's switches, such as `/app/?methods=paste`.
  */
 export async function openSignedIn(
   page: Page,

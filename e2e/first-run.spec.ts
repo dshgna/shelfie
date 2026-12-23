@@ -10,8 +10,8 @@ import {
 import { addOneItem } from './fill-helpers'
 
 // First run (owner, 28 Nov 2026): real accounts start with empty shelves, and empty shelves open
-// Fill my shelves first, on Choose a method, where every method is Planned and greyed out (tick
-// boxes that can't be ticked on the web, from 768px).
+// Fill my shelves first, on Choose a method, where unavailable methods say Planned and are greyed
+// out (tick boxes that can't be ticked on the web, from 768px).
 // `?empty` stops the e2e build from putting its example items in (src/ui/seed.ts). Each test has
 // a fresh browser context, so IndexedDB starts empty. Invented addresses only.
 
@@ -90,17 +90,34 @@ for (const [width, height] of [
       expect(fit).toEqual({ sideways: 0, page: 0, region: 0 })
     })
 
-    test('every method but Upload screenshots is greyed out, says Planned, and does nothing', async ({
+    test('the question bubble spans its row and matches the home heading weight', async ({
       page,
     }) => {
+      await startNewAccount(page)
+      const question = dialogOf(page).getByText(QUESTION, { exact: true })
+      const bubble = width < 768 ? question : question.locator('..')
+      const row = width < 768 ? question.locator('..') : question.locator('../..')
+      const bubbleBox = await bubble.boundingBox()
+      const rowBox = await row.boundingBox()
+      expect((bubbleBox?.x ?? 0) + (bubbleBox?.width ?? 0)).toBeCloseTo(
+        (rowBox?.x ?? 0) + (rowBox?.width ?? 0),
+        0,
+      )
+      expect(await question.evaluate((element) => getComputedStyle(element).fontWeight)).toBe('600')
+    })
+
+    test('unavailable methods say Planned and do nothing', async ({ page }) => {
       await startNewAccount(page)
       if (width < 768) {
         await expect(cards(page)).toHaveCount(6)
         await expect(
           dialogOf(page).getByRole('button', { name: 'Upload screenshots', exact: true }),
         ).not.toHaveAttribute('aria-disabled')
+        await expect(
+          dialogOf(page).getByRole('button', { name: 'Add each item', exact: true }),
+        ).not.toHaveAttribute('aria-disabled')
         const methods = dialogOf(page).locator('button[aria-describedby][aria-disabled="true"]')
-        await expect(methods).toHaveCount(5)
+        await expect(methods).toHaveCount(4)
         for (const card of await methods.all()) {
           await expect(card).toHaveAttribute('aria-disabled', 'true')
           await expect(card).toHaveAccessibleName(/, Planned$/)
@@ -109,14 +126,17 @@ for (const [width, height] of [
           await expect(dialogOf(page).getByText(QUESTION)).toBeVisible()
         }
       } else {
-        // The web: tick boxes, all but Upload screenshots disabled, and Scan as a phone-only
+        // The web: Upload screenshots and Add each item are enabled, and Scan is a phone-only
         // card. Continue stays off until something is ticked.
         await expect(dialogOf(page).getByRole('checkbox')).toHaveCount(5)
         await expect(
           dialogOf(page).getByRole('checkbox', { name: 'Upload screenshots', exact: true }),
         ).toBeEnabled()
+        await expect(
+          dialogOf(page).getByRole('checkbox', { name: 'Add each item', exact: true }),
+        ).toBeEnabled()
         const boxes = dialogOf(page).getByRole('checkbox', { name: /, Planned$/ })
-        await expect(boxes).toHaveCount(4)
+        await expect(boxes).toHaveCount(3)
         for (const box of await boxes.all()) {
           await expect(box).toBeDisabled()
           await expect(box).toHaveAccessibleName(/, Planned$/)

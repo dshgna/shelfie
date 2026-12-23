@@ -7,11 +7,10 @@ import { expect, test } from './guard'
 // Rice Water Toner, Gentle Gel Wash (unsure shelf), Lemon Washing-Up Liquid and Lavender Bath
 // Salts (returned).
 
-// The e2e build's switch: Paste and Add each item are Planned until they ship, so these tests
-// switch them on (src/ui/fill/import-methods.ts) and go through Choose a method first. The desktop
-// project is the web layout (tick boxes and import screens, 8 Dec 2026), the phone project the
-// phone layout (fill-helpers.ts).
-const WITH_METHODS = '/app/?methods=paste,add'
+// Paste is enabled by the e2e build's switch; Add each item is available in every build. These
+// tests go through Choose a method first. The desktop project is the web layout (tick boxes and
+// import screens, 8 Dec 2026), the phone project the phone layout (fill-helpers.ts).
+const WITH_METHODS = '/app/?methods=paste'
 
 // Every test fails on a request to another origin (guard.ts); the fake Supabase is answered in
 // the browser.

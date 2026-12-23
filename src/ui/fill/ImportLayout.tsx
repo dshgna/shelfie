@@ -120,11 +120,11 @@ export function JarBubble({
   /** Makes the title an h2 that takes focus. */
   headingRef?: RefObject<HTMLHeadingElement | null>
 }) {
-  const titleClass = 'm-0 text-[22px] leading-[1.3] font-medium text-ink outline-none'
+  const titleClass = 'm-0 text-[22px] leading-[1.3] font-semibold text-ink outline-none'
   return (
     <div className="flex flex-none items-end gap-3.5">
       <Mascot mood="happy" gauge={80} onLedge className="w-[104px] flex-none" />
-      <div className="mb-[22px] min-w-0 rounded-[20px_20px_20px_6px] border border-ink/15 bg-surface px-[22px] py-4">
+      <div className="mb-[22px] min-w-0 flex-1 rounded-[20px_20px_20px_6px] border border-ink/15 bg-surface px-[22px] py-4">
         {headingRef ? (
           <h2 ref={headingRef} tabIndex={-1} className={titleClass}>
             {title}

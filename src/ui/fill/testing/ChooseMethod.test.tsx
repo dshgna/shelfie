@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Choose a method, the first step of Fill my shelves: one card per method, every one Planned and
-// greyed out until its feature ships.
+// Choose a method, the first step of Fill my shelves: shipped methods work; other methods are
+// Planned and greyed out.
 
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryItemRepository } from '../../../storage/memory-repository'
 import { setWide } from '../../auth/testing/helpers'
 import { FillDialog } from '../FillDialog'
-import { IMPORT_METHODS, type WiredMethodId } from '../import-methods'
+import { builtInMethods, IMPORT_METHODS, type WiredMethodId } from '../import-methods'
 
 afterEach(() => setWide(false))
 
@@ -17,7 +17,7 @@ function nameOf(button: Element): string {
   return (button.textContent ?? '').replace(/,\s*/, ', ').trim()
 }
 
-function open(nowMethods: ReadonlySet<WiredMethodId> = new Set()) {
+function open(nowMethods: ReadonlySet<WiredMethodId> = builtInMethods(false)) {
   const onClose = vi.fn()
   render(
     <FillDialog
@@ -36,19 +36,24 @@ function open(nowMethods: ReadonlySet<WiredMethodId> = new Set()) {
 }
 
 describe('Choose a method', () => {
-  it('asks the question in visible text; every card but Upload screenshots is Planned and aria-disabled (phone)', () => {
+  it('asks the question in visible text; unavailable cards are Planned and aria-disabled (phone)', () => {
     setWide(false)
     const { dialog, cards } = open()
     expect(within(dialog).getByText('How do you want to fill your shelves?')).toBeTruthy()
     expect(cards.map((card) => nameOf(card))).toEqual(
       IMPORT_METHODS.map((method) =>
-        method.id === 'screenshots' ? method.name : `${method.name}, Planned`,
+        method.id === 'screenshots' || method.id === 'add'
+          ? method.name
+          : `${method.name}, Planned`,
       ),
     )
     expect(cards).toHaveLength(6)
-    const shots = cards.find((card) => nameOf(card) === 'Upload screenshots')
-    expect(shots?.hasAttribute('aria-disabled')).toBe(false)
-    for (const card of cards.filter((card) => card !== shots)) {
+    const available = cards.filter((card) =>
+      ['Upload screenshots', 'Add each item'].includes(nameOf(card)),
+    )
+    expect(available).toHaveLength(2)
+    for (const card of available) expect(card.hasAttribute('aria-disabled')).toBe(false)
+    for (const card of cards.filter((card) => !available.includes(card))) {
       expect(card.getAttribute('aria-disabled')).toBe('true')
       expect(card.hasAttribute('disabled')).toBe(false) // still reachable
       expect(card.textContent).toContain('Planned')
@@ -60,20 +65,22 @@ describe('Choose a method', () => {
 
   it('on the web: tick boxes, Planned ones disabled, and Scan a dashed card (not a tick box), last', () => {
     setWide(true)
-    const { dialog } = open(new Set<WiredMethodId>(['scan']))
+    const { dialog } = open(new Set<WiredMethodId>(['scan', 'add']))
     expect(within(dialog).getByText('Select all that apply.')).toBeTruthy()
     const group = within(dialog).getByRole('group', { name: 'Ways to fill your shelves' })
     const boxes = within(group).getAllByRole('checkbox')
     expect(boxes.map((box) => box.getAttribute('aria-label'))).toEqual([
       'Paste or upload orders, Planned',
       'Upload screenshots',
-      'Add each item, Planned',
+      'Add each item',
       'Connect email, Planned',
       'Connect to a store, Planned',
     ])
     for (const box of boxes) {
-      const shots = box.getAttribute('aria-label') === 'Upload screenshots'
-      expect((box as HTMLInputElement).disabled).toBe(!shots)
+      const available = ['Upload screenshots', 'Add each item'].includes(
+        box.getAttribute('aria-label') ?? '',
+      )
+      expect((box as HTMLInputElement).disabled).toBe(!available)
     }
     const scan = dialog.querySelector('[data-phone-only]')
     expect(scan?.tagName).toBe('DIV')

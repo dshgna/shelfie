@@ -97,7 +97,7 @@ export function ChooseMethod({
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-none items-end gap-2.5">
         <Mascot mood="happy" gauge={80} onLedge className="w-[74px] flex-none" />
-        <p className="m-0 mb-3 rounded-[16px_16px_16px_4px] border border-ink/15 bg-surface px-3.5 py-2.5 text-[17px] leading-snug font-medium text-ink">
+        <p className="m-0 mb-3 min-w-0 flex-1 rounded-[16px_16px_16px_4px] border border-ink/15 bg-surface px-3.5 py-2.5 text-[17px] leading-snug font-semibold text-ink">
           {QUESTION}
         </p>
       </div>
