@@ -78,8 +78,7 @@ const fileInput = (dialog: HTMLElement) => {
 describe('Upload screenshots on the web', () => {
   async function openScreen(answers: ReadResult[]) {
     const view = open(true, answers)
-    await view.user.click(within(view.dialog).getByRole('checkbox', { name: 'Upload screenshots' }))
-    await view.user.click(within(view.dialog).getByRole('button', { name: 'Continue' }))
+    await view.user.click(within(view.dialog).getByRole('button', { name: 'Upload screenshots' }))
     return view
   }
 

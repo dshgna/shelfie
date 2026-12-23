@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-// Fill my shelves on the web (8 Dec 2026): ticking methods on Choose a method, running them in
-// order into one Review, Add each item last from Done, the Paste, Add each item and Planned
-// screens, and the method row. Invented items and file names only; no network or storage.
+// Fill my shelves on the web: choosing an available method opens it directly, then each method
+// has its own Review and Done flow. Invented items and file names only; no network or storage.
 
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -39,9 +38,6 @@ const addButton = (dialog: HTMLElement) =>
     name: 'Add item',
   })
 
-const box = (dialog: HTMLElement, name: string) =>
-  within(dialog).getByRole('checkbox', { name }) as HTMLInputElement
-
 async function addItem(
   user: ReturnType<typeof userEvent.setup>,
   dialog: HTMLElement,
@@ -70,47 +66,19 @@ describe('Choose a method on the web', () => {
     expect(currentStep?.className).not.toContain('bg-cream')
   })
 
-  it('ticks only methods that are on, says what is ticked, and enables Continue', async () => {
+  it('opens an available method directly without a Continue button', async () => {
     const { dialog, user } = open()
-    const continueButton = within(dialog).getByRole('button', { name: 'Continue' })
-    expect((continueButton as HTMLButtonElement).disabled).toBe(true)
-    expect(box(dialog, 'Connect email, Planned').disabled).toBe(true)
-
-    await user.click(box(dialog, 'Paste or upload orders'))
-    expect(within(dialog).getByText('1 selected:')).toBeTruthy()
-    expect(within(dialog).getByText(/^\s*Paste or upload orders\.$/)).toBeTruthy()
-    await user.click(box(dialog, 'Add each item'))
-    expect(within(dialog).getByText('2 selected:')).toBeTruthy()
-    expect(
-      within(dialog).getByText(
-        /Paste or upload orders, Add each item\. You'll do them one after another\./,
-      ),
-    ).toBeTruthy()
-    expect((continueButton as HTMLButtonElement).disabled).toBe(false)
-
-    await user.click(box(dialog, 'Paste or upload orders'))
-    await user.click(box(dialog, 'Add each item'))
-    expect(within(dialog).getByText('Nothing selected yet.')).toBeTruthy()
-    expect((continueButton as HTMLButtonElement).disabled).toBe(true)
-  })
-
-  it('with only Add each item ticked, Continue opens its screen', async () => {
-    const { dialog, user } = open()
-    await user.click(box(dialog, 'Add each item'))
-    await user.click(within(dialog).getByRole('button', { name: 'Continue' }))
+    expect(within(dialog).queryByRole('button', { name: 'Continue' })).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Add each item' }))
     expect(within(dialog).getByRole('heading', { name: ADD_TITLE })).toBe(document.activeElement)
     expect(within(dialog).getByText(ADD_LINE)).toBeTruthy()
   })
 })
 
-describe('running the ticked methods', () => {
-  it('Paste, then Review and Done, then "Next: Add each item" and its own Review', async () => {
+describe('choosing a method', () => {
+  it('Paste goes through its own Review and Done, and Fill more returns to method selection', async () => {
     const { dialog, user, repository } = open()
-    await user.click(box(dialog, 'Add each item'))
-    await user.click(box(dialog, 'Paste or upload orders'))
-    await user.click(within(dialog).getByRole('button', { name: 'Continue' }))
-
-    // Paste first (Add each item always runs last), its title in the bubble as the heading.
+    await user.click(within(dialog).getByRole('button', { name: 'Paste or upload orders' }))
     const heading = within(dialog).getByRole('heading', { name: PASTE_TITLE })
     expect(heading).toBe(document.activeElement)
     expect(within(dialog).getByText(PASTE_LINE)).toBeTruthy()
@@ -134,7 +102,9 @@ describe('running the ticked methods', () => {
     await within(dialog).findByRole('heading', { name: '4 Items on Your Shelves' })
     expect((await repository.list('household-example')).length).toBe(4)
 
-    await user.click(within(dialog).getByRole('button', { name: 'Next: Add each item' }))
+    expect(within(dialog).queryByRole('button', { name: /^Next:/ })).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Fill more' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Add each item' }))
     expect(within(dialog).getByRole('heading', { name: ADD_TITLE })).toBe(document.activeElement)
     await addItem(user, dialog, 'Mint Toothpaste')
     await user.click(within(dialog).getByRole('button', { name: 'Review 1 item' }))
@@ -152,8 +122,7 @@ describe('running the ticked methods', () => {
 describe('Paste or upload orders', () => {
   it('lists chosen PDFs (up to ten), lets each be removed, and reads with PDFs alone', async () => {
     const { dialog, user } = open()
-    await user.click(box(dialog, 'Paste or upload orders'))
-    await user.click(within(dialog).getByRole('button', { name: 'Continue' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Paste or upload orders' }))
     const input = dialog.querySelector<HTMLInputElement>('input[type=file]')
     expect(input?.accept).toBe('application/pdf')
     const pdf = (name: string) => new File(['%PDF-1.4 invented'], name, { type: 'application/pdf' })
@@ -184,8 +153,7 @@ describe('Paste or upload orders', () => {
 describe('Add each item', () => {
   async function openAdd() {
     const view = open(['add'])
-    await view.user.click(box(view.dialog, 'Add each item'))
-    await view.user.click(within(view.dialog).getByRole('button', { name: 'Continue' }))
+    await view.user.click(within(view.dialog).getByRole('button', { name: 'Add each item' }))
     return view
   }
 
@@ -258,8 +226,7 @@ describe('Add each item', () => {
 describe('the method row', () => {
   it('opens a Planned method screen, where nothing can be pressed and the action says Planned', async () => {
     const { dialog, user } = open()
-    await user.click(box(dialog, 'Paste or upload orders'))
-    await user.click(within(dialog).getByRole('button', { name: 'Continue' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Paste or upload orders' }))
     // Each screen has its own method row, so find it again after every switch.
     const nav = () => within(dialog).getByRole('navigation', { name: 'Import method' })
 

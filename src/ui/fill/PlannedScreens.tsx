@@ -1,5 +1,5 @@
 // The web screens for the import methods that are still Planned (design 2e and 2f, 8 Dec 2026):
-// Connect email and Connect to a store. They can't be ticked on Choose a
+// Connect email and Connect to a store. They can't be selected on Choose a
 // method, so they open only from the method row. They show the design with its invented example
 // accounts and orders, and nothing on them works yet: every control is disabled and the main
 // action says Planned. Nothing here reads files, connects to anything or sends anything.

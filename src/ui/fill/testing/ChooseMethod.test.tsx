@@ -12,7 +12,7 @@ import { builtInMethods, IMPORT_METHODS, type WiredMethodId } from '../import-me
 
 afterEach(() => setWide(false))
 
-/** The accessible name: the button's own text (the name, a hidden comma and Planned). */
+/** The visible method name on a phone card (with its hidden comma and Planned label). */
 function nameOf(button: Element): string {
   return (button.textContent ?? '').replace(/,\s*/, ', ').trim()
 }
@@ -30,8 +30,7 @@ function open(nowMethods: ReadonlySet<WiredMethodId> = builtInMethods(false)) {
     />,
   )
   const dialog = screen.getByRole('dialog', { name: 'Fill my shelves' })
-  // The method cards: the only buttons with a description (Close has none).
-  const cards = [...dialog.querySelectorAll<HTMLButtonElement>('button[aria-describedby]')]
+  const cards = [...dialog.querySelectorAll<HTMLButtonElement>('[data-method-card]')]
   return { dialog, cards, onClose }
 }
 
@@ -63,24 +62,27 @@ describe('Choose a method', () => {
     expect(dialog.textContent).not.toMatch(/coming soon|claude/i)
   })
 
-  it('on the web: tick boxes, Planned ones disabled, and Scan a dashed card (not a tick box), last', () => {
+  it('on the web: available methods are buttons, Planned methods are disabled, and Scan is last', () => {
     setWide(true)
     const { dialog } = open(new Set<WiredMethodId>(['scan', 'add']))
-    expect(within(dialog).getByText('Select all that apply.')).toBeTruthy()
     const group = within(dialog).getByRole('group', { name: 'Ways to fill your shelves' })
-    const boxes = within(group).getAllByRole('checkbox')
-    expect(boxes.map((box) => box.getAttribute('aria-label'))).toEqual([
-      'Paste or upload orders, Planned',
+    const cards = within(group).getAllByRole('button')
+    expect(cards.map((card) => card.textContent?.trim())).toEqual([
+      'Paste or upload orders',
       'Upload screenshots',
       'Add each item',
-      'Connect email, Planned',
-      'Connect to a store, Planned',
+      'Connect email',
+      'Connect to a store',
     ])
-    for (const box of boxes) {
+    for (const card of cards) {
       const available = ['Upload screenshots', 'Add each item'].includes(
-        box.getAttribute('aria-label') ?? '',
+        card.textContent?.trim() ?? '',
       )
-      expect((box as HTMLInputElement).disabled).toBe(!available)
+      expect((card as HTMLButtonElement).disabled).toBe(!available)
+      if (!available) {
+        const description = document.getElementById(card.getAttribute('aria-describedby') ?? '')
+        expect(description?.textContent).toContain('Planned, not available yet.')
+      }
     }
     const scan = dialog.querySelector('[data-phone-only]')
     expect(scan?.tagName).toBe('DIV')
@@ -89,30 +91,26 @@ describe('Choose a method', () => {
     expect(scan?.textContent).toContain('In the Shelfie phone app.')
     expect(scan?.textContent).toContain('Planned')
     expect(group.lastElementChild).toBe(scan)
-    expect(within(dialog).getByText('Nothing selected yet.')).toBeTruthy()
-    expect(
-      (within(dialog).getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled,
-    ).toBe(true)
+    expect(within(dialog).queryByRole('button', { name: 'Continue' })).toBeNull()
     expect(dialog.textContent).not.toMatch(/coming soon|claude/i)
   })
 
-  it('pressing a Planned card does nothing (phone)', async () => {
-    setWide(false)
+  it('pressing a Planned card does nothing on the web', async () => {
+    setWide(true)
     const user = userEvent.setup()
     const { cards, onClose, dialog } = open()
-    for (const card of cards.filter((card) => card.getAttribute('aria-disabled') === 'true')) {
+    for (const card of cards.filter((card) => card.disabled)) {
       await user.click(card)
     }
     expect(onClose).not.toHaveBeenCalled()
-    expect(within(dialog).getByText('How do you want to fill your shelves?')).toBeTruthy()
+    expect(within(dialog).getByRole('group', { name: 'Ways to fill your shelves' })).toBeTruthy()
   })
 
-  it('a method switched on opens its screen on the phone', async () => {
-    setWide(false)
+  it('a method switched on opens its screen on the web with one tap', async () => {
+    setWide(true)
     const user = userEvent.setup()
     const { dialog } = open(new Set<WiredMethodId>(['paste', 'add']))
     const add = within(dialog).getByRole('button', { name: 'Add each item' })
-    expect(add.hasAttribute('aria-disabled')).toBe(false)
     await user.click(add)
     expect(within(dialog).getByRole('region', { name: 'Add an item' })).toBeTruthy()
   })

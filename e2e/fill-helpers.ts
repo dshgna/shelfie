@@ -1,22 +1,16 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
-// Fill my shelves has two layouts (src/ui/fill/web-layout.ts): from 768px wide, methods are
-// ticked on Choose a method and Continue opens their screens (8 Dec 2026); below that, one tap on
-// a card opens a method. These helpers take the same steps on either.
+// Fill my shelves has two layouts (src/ui/fill/web-layout.ts); on both, one tap on an available
+// method card opens that method.
 
 /** The web layout: 768px and wider. */
 export function isWebLayout(page: Page): boolean {
   return (page.viewportSize()?.width ?? 0) >= 768
 }
 
-/** From Choose a method to the paste box: ticks Paste and continues (web), or taps it (phone). */
+/** From Choose a method to the paste box. */
 export async function openPaste(page: Page, dialog: Locator): Promise<void> {
-  if (isWebLayout(page)) {
-    await dialog.getByRole('checkbox', { name: 'Paste or upload orders' }).check({ force: true })
-    await dialog.getByRole('button', { name: 'Continue' }).click()
-  } else {
-    await dialog.getByRole('button', { name: 'Paste or upload orders' }).click()
-  }
+  await dialog.getByRole('button', { name: 'Paste or upload orders' }).click()
   await expect(ordersBox(page, dialog)).toBeVisible()
 }
 
@@ -35,12 +29,7 @@ export async function addOneItem(
   dialog: Locator,
   { name, count, shelf }: { name: string; count: number; shelf: 'Dental' },
 ): Promise<void> {
-  if (isWebLayout(page)) {
-    await dialog.getByRole('checkbox', { name: 'Add each item' }).check({ force: true })
-    await dialog.getByRole('button', { name: 'Continue' }).click()
-  } else {
-    await dialog.getByRole('button', { name: 'Add each item' }).click()
-  }
+  await dialog.getByRole('button', { name: 'Add each item' }).click()
   const form = dialog.getByRole('region', { name: 'Add an item' })
   await expect(form).toBeVisible()
   await form.getByRole('textbox', { name: 'Name' }).fill(name)

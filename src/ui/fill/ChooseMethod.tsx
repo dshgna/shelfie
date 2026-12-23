@@ -1,27 +1,19 @@
 // Choose a method: the first step of Fill my shelves, one card per method (import-methods.ts). The
-// jar asks the question in a speech bubble.
+// jar asks the question in a speech bubble, and choosing an available method opens it directly.
 // - Phone (below 768px; design thread, 28 Nov 2026): jar 74px, 17px bubble text, six cards in 2
 //   columns whose equal rows fill the screen; one tap opens a method. A planned method is greyed
 //   out, says Planned, is aria-disabled (still reachable, so screen readers hear that it exists
 //   and isn't available yet) and does nothing when pressed.
-// - Web (768px and up; design, 8 Dec 2026): ChooseMethodsWeb, tick boxes in a white panel (two
-//   columns, three from 1024px), and a bottom bar with what's ticked and Continue.
+// - Web (768px and up): method buttons in a white panel (two columns, three from 1024px).
 // Rows never shrink below their content, so a short window scrolls instead.
 
 import { useId } from 'react'
-import { Button, Checkbox, CheckboxGroup } from 'react-aria-components'
-import { FOCUS, FOCUS_LABEL } from '../fields'
 import { Mascot } from '../Mascot'
 import { PlanLabel } from '../PlanLabel'
 import { JarBubble, MethodIcon, TILE } from './ImportLayout'
 
 export { MethodIcon }
-import {
-  selectedSummary,
-  type ImportMethod,
-  type ImportMethodId,
-  type WiredMethodId,
-} from './import-methods'
+import type { ImportMethod, WiredMethodId } from './import-methods'
 
 export const QUESTION = 'How do you want to fill your shelves?'
 
@@ -59,6 +51,7 @@ function MethodCard({
       </span>
       <button
         type="button"
+        data-method-card
         aria-disabled={planned || undefined}
         aria-describedby={descriptionId}
         onClick={planned ? undefined : choose}
@@ -110,138 +103,102 @@ export function ChooseMethod({
   )
 }
 
-/**
- * Choose a method on the web (from 768px; design, 8 Dec 2026): tick boxes. Planned methods can't
- * be ticked and say Planned; Scan is a dashed card for the phone app (no QR code yet). The bottom
- * bar says what's ticked, and Continue runs them in order.
- */
+/** Choose a method on the web: clicking an available card opens that method. */
 export function ChooseMethodsWeb({
   methods,
-  ticked,
-  onTicked,
-  onContinue,
+  onChoose,
 }: {
   methods: readonly ImportMethod[]
-  ticked: ReadonlySet<ImportMethodId>
-  onTicked: (ticked: Set<ImportMethodId>) => void
-  onContinue: () => void
+  onChoose: (id: WiredMethodId) => void
 }) {
-  const names = methods.filter((method) => ticked.has(method.id)).map((method) => method.name)
-  const summary = selectedSummary(names)
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <JarBubble title={QUESTION} lines="Select all that apply." />
-      <section className="flex min-h-0 flex-1 flex-col gap-3.5 rounded-[18px] border border-ink/15 bg-surface p-[18px]">
-        <CheckboxGroup
+      <JarBubble title={QUESTION} />
+      <section className="flex min-h-0 flex-1 flex-col rounded-[18px] border border-ink/15 bg-surface p-[18px]">
+        <div
+          role="group"
           aria-label="Ways to fill your shelves"
-          value={[...ticked]}
-          onChange={(value) => onTicked(new Set(value as ImportMethodId[]))}
           className="grid flex-1 auto-rows-[minmax(150px,1fr)] grid-cols-2 gap-3 lg:grid-cols-3"
         >
           {methods.map((method) =>
             method.phoneOnly ? (
               <PhoneOnlyCard key={method.id} method={method} />
             ) : (
-              <TickCard key={method.id} method={method} />
+              <WebMethodCard key={method.id} method={method} onChoose={onChoose} />
             ),
           )}
-        </CheckboxGroup>
-        <div className="flex flex-none flex-wrap items-center gap-4 pt-1">
-          <p
-            aria-live="polite"
-            className="m-0 mr-auto text-[15px] leading-[1.4] font-medium text-muted"
-          >
-            <b className="font-semibold text-ink">{summary.count}</b>
-            {summary.rest && ` ${summary.rest}`}
-          </p>
-          <Button
-            onPress={onContinue}
-            isDisabled={ticked.size === 0}
-            className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-accent px-[22px] text-base font-semibold text-surface hover:opacity-90 data-disabled:opacity-50 ${FOCUS}`}
-          >
-            Continue
-            <svg
-              viewBox="0 0 24 24"
-              width="18"
-              height="18"
-              aria-hidden="true"
-              className={`${STROKE} [stroke-width:2.4]`}
-            >
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
-          </Button>
         </div>
       </section>
     </div>
   )
 }
 
-const CARD =
-  'relative flex min-h-[132px] min-w-0 flex-col justify-center gap-2.5 rounded-2xl border-2 px-6 py-[22px]'
+const CARD = 'relative min-h-[132px] min-w-0 rounded-2xl border-2 px-6 py-[22px]'
 
-/** A method as a tick box card. A planned one can't be ticked and says Planned instead. */
-function TickCard({ method }: { method: ImportMethod }) {
+/** An available method opens on tap; a planned one stays disabled and says Planned. */
+function WebMethodCard({
+  method,
+  onChoose,
+}: {
+  method: ImportMethod
+  onChoose: (id: WiredMethodId) => void
+}) {
   const descriptionId = useId()
   const planned = method.status === 'planned'
   return (
-    <Checkbox
-      value={method.id}
-      isDisabled={planned}
-      aria-label={planned ? `${method.name}, Planned` : method.name}
-      aria-describedby={descriptionId}
-      className={({ isSelected }) =>
-        `${CARD} ${
-          isSelected ? 'border-accent bg-accent/5' : 'border-ink/12 bg-surface'
-        } ${planned ? 'cursor-default' : 'cursor-pointer hover:bg-surface-2'} ${FOCUS_LABEL}`
-      }
+    <div
+      className={`${CARD} flex flex-col justify-center gap-2.5 border-ink/12 bg-surface ${
+        planned ? '' : 'hover:bg-surface-2'
+      }`}
     >
-      {({ isSelected }) => (
-        <>
-          <span className="absolute top-[18px] right-[18px]">
-            {planned ? (
-              <PlanLabel now={false} />
-            ) : (
-              <span
-                aria-hidden="true"
-                className={`grid size-[26px] place-items-center rounded-lg border-2 ${
-                  isSelected ? 'border-accent bg-accent text-surface' : 'border-edge bg-surface'
-                }`}
-              >
-                {isSelected && (
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="16"
-                    height="16"
-                    className={`${STROKE} [stroke-width:3]`}
-                  >
-                    <path d="M5 12.5l4.5 4.5L19 7.5" />
-                  </svg>
-                )}
-              </span>
-            )}
-          </span>
-          <span
-            aria-hidden="true"
-            className={`${TILE} size-14 rounded-[14px] ${planned ? 'opacity-60' : ''}`}
-          >
-            <MethodIcon name={method.icon} size={26} />
-          </span>
-          <b
-            className={`text-[19px] leading-[1.2] font-semibold ${planned ? 'text-muted' : 'text-ink'}`}
-          >
-            {method.name}
-          </b>
-          <span id={descriptionId} className="text-[15px] leading-[1.4] text-muted">
-            {method.line}
-            {planned && <span className="sr-only"> Planned, not available yet.</span>}
-          </span>
-        </>
+      <span
+        aria-hidden="true"
+        className={`${TILE} size-14 rounded-[14px] ${planned ? 'opacity-60' : ''}`}
+      >
+        <MethodIcon name={method.icon} size={26} />
+      </span>
+      {planned && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-[18px] right-[18px] z-10"
+        >
+          <PlanLabel now={false} />
+        </span>
       )}
-    </Checkbox>
+      <button
+        type="button"
+        data-method-card
+        disabled={planned}
+        aria-describedby={descriptionId}
+        onClick={() => {
+          if (!planned) onChoose(method.id)
+        }}
+        className={`flex min-h-[44px] items-center text-left text-[19px] leading-[1.2] font-semibold outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent ${
+          planned ? 'cursor-default text-muted' : 'cursor-pointer text-ink'
+        }`}
+      >
+        {method.name}
+        {!planned && (
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            aria-hidden="true"
+            className={`absolute top-[18px] right-[18px] ${STROKE} text-accent`}
+          >
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        )}
+      </button>
+      <p id={descriptionId} className="m-0 text-[15px] leading-[1.4] text-muted">
+        {method.line}
+        {planned && <span className="sr-only"> Planned, not available yet.</span>}
+      </p>
+    </div>
   )
 }
 
-/** Scan, on the web: a dashed card pointing to the phone app. Not a tick box. */
+/** Scan, on the web: a dashed card pointing to the phone app, not a selectable method. */
 function PhoneOnlyCard({ method }: { method: ImportMethod }) {
   return (
     <div data-phone-only className={`${CARD} border-dashed border-ink/15 bg-surface`}>

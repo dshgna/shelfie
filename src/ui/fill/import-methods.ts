@@ -1,7 +1,7 @@
 // The ways to fill your shelves, as the first step of Fill my shelves (Choose a method) shows them.
 // Names and lines are from the design canvas's "Fill My Shelves" screen (28 Nov 2026).
 //
-// A planned method is greyed out, says Planned, and can't be chosen (phone) or ticked (web).
+// A planned method is greyed out, says Planned, and can't be chosen.
 // Scan, Paste or upload orders, and Add each item are wired methods; Upload screenshots is always
 // on. Connect email and Connect to a store have web screens (design, 8 Dec 2026) reachable from
 // the method row, but nothing on them works yet, so their type allows only 'planned'.
@@ -118,30 +118,6 @@ export function methodsFor(
   if (!wide) return withStatus
   const scan = withStatus.filter((method) => method.phoneOnly)
   return [...withStatus.filter((method) => !method.phoneOnly), ...scan]
-}
-
-/**
- * The web Choose a method's bottom bar (8 Dec 2026): "2 selected:" in bold, then the names and,
- * for more than one, "You'll do them one after another."
- */
-export function selectedSummary(names: readonly string[]): { count: string; rest: string } {
-  if (names.length === 0) return { count: 'Nothing selected yet.', rest: '' }
-  const list = `${names.join(', ')}.`
-  return {
-    count: `${names.length} selected:`,
-    rest: names.length === 1 ? list : `${list} You'll do them one after another.`,
-  }
-}
-
-/**
- * The order the ticked methods run in: the web grid's order, with Add each item last (it is
- * offered on Done, "Next: Add each item", after the others have been reviewed and added).
- */
-export function runOrder(ticked: ReadonlySet<ImportMethodId>): ImportMethodId[] {
-  const inGrid = methodsFor(true)
-    .map((method) => method.id)
-    .filter((id) => ticked.has(id))
-  return [...inGrid.filter((id) => id !== 'add'), ...inGrid.filter((id) => id === 'add')]
 }
 
 /**

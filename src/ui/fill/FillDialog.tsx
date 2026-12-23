@@ -6,11 +6,9 @@
 // component's state only, so closing the dialog discards them. Adding saves through
 // ItemRepository, each row as an item (new or topped up) with a purchase record.
 //
-// Phone (below 768px): one tap opens a method screen. Web (768px and up): methods are ticked, and
-// Continue runs them in order (runOrder) through their screens into one Review; Add each item runs
-// last, from Done's "Next: Add each item". Review is in ReviewStep.tsx, Done in DoneStep.tsx, the
-// camera in ScanStep.tsx, and import screens in PasteScreen.tsx, AddItemsScreen.tsx and
-// PlannedScreens.tsx.
+// One tap opens a method screen on every width. Each method goes to its own Review and Done.
+// Review is in ReviewStep.tsx, Done in DoneStep.tsx, the camera in ScanStep.tsx, and import
+// screens in PasteScreen.tsx, AddItemsScreen.tsx and PlannedScreens.tsx.
 
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -44,7 +42,6 @@ import { DoneStep } from './DoneStep'
 import {
   currentMethodOverrides,
   methodsFor,
-  runOrder,
   type ImportMethodId,
   type WiredMethodId,
 } from './import-methods'
@@ -73,7 +70,7 @@ type Method = 'paste' | 'each'
 
 const PRIMARY = `${BUTTON} border-accent bg-accent text-surface hover:opacity-90 data-disabled:opacity-50`
 
-/** The import options, with the landing page's names. Only the first two work now. */
+/** The older phone order step's import options, with the landing page's names. */
 const OPTIONS: readonly { id: string; name: string; detail: string; now: boolean }[] = [
   {
     id: 'paste',
@@ -352,13 +349,7 @@ export function FillDialog({
     if (step === 'scan') recordStep('Scan')
   }, [step])
   const [method, setMethod] = useState<WiredMethodId>('paste')
-  // The web flow: what's ticked on Choose a method, the screen open now, the ticked screens still
-  // to come, whether Add each item waits on Done, and the raw rows read so far (one Review).
-  const [ticked, setTicked] = useState<Set<ImportMethodId>>(new Set())
   const [screen, setScreen] = useState<ImportMethodId>('paste')
-  const [queue, setQueue] = useState<ImportMethodId[]>([])
-  const [addNext, setAddNext] = useState(false)
-  const [collected, setCollected] = useState<unknown[]>([])
   const [pasteText, setPasteText] = useState('')
   const [pdfs, setPdfs] = useState<PdfFile[]>([])
   const [added, setAdded] = useState<AddedItem[]>([])
@@ -471,9 +462,6 @@ export function FillDialog({
     setSaved([])
     setNote('')
     setError('')
-    setCollected([])
-    setQueue([])
-    setAddNext(false)
     setPasteText('')
     setPdfs([])
     setAdded([])
@@ -490,31 +478,6 @@ export function FillDialog({
     setStep('import')
   }
 
-  /** Continue on Choose a method: the ticked methods in order, Add each item last (on Done). */
-  const startTicked = () => {
-    const order = runOrder(ticked)
-    const imports = order.filter((id) => id !== 'add')
-    const [first, ...rest] = imports
-    setCollected([])
-    setAddNext(order.includes('add') && first !== undefined)
-    setQueue(rest)
-    openScreen(first ?? 'add')
-  }
-
-  /** One screen's rows are in: on to the next ticked screen, or to Review with all of them. */
-  const finishScreen = (found: readonly unknown[]) => {
-    const all = [...collected, ...found]
-    const [next, ...rest] = queue
-    if (next !== undefined) {
-      setCollected(all)
-      setQueue(rest)
-      openScreen(next)
-      return
-    }
-    setCollected([])
-    toReview(rowsFromReply({ rows: all }, today), "I couldn't find any items to review.")
-  }
-
   const readPasted = async () => {
     setError('')
     try {
@@ -523,7 +486,7 @@ export function FillDialog({
         setError("I couldn't find any items in that text.")
         return
       }
-      finishScreen(reply.rows)
+      toReview(rowsFromReply(reply, today), "I couldn't find any items in that text.")
     } catch (cause) {
       console.error('Shelfie: could not read the orders', cause)
       setError("Couldn't read that. Try again.")
@@ -532,13 +495,18 @@ export function FillDialog({
 
   const reviewAdded = () => {
     setError('')
-    finishScreen(added.map((item) => rawRow(item, today)))
+    toReview(
+      rowsFromReply({ rows: added.map((item) => rawRow(item, today)) }, today),
+      "I couldn't find any items to review.",
+    )
     setAdded([])
   }
 
   // Upload screenshots: the pictures, read one at a time; their items go on like any screen's.
-  const finishLatest = useRef(finishScreen)
-  finishLatest.current = finishScreen
+  const finishLatest = useRef<(found: readonly unknown[]) => void>(() => {})
+  finishLatest.current = (found) => {
+    toReview(rowsFromReply({ rows: [...found] }, today), "I couldn't find any items to review.")
+  }
   const shots = useScreenshots({
     prepare: prepareScreenshot,
     readOne: readScreenshot,
@@ -546,22 +514,12 @@ export function FillDialog({
     onRows: (found) => finishLatest.current(found),
   })
 
-  /** Done's "Next: Add each item", when it was ticked with other methods. */
-  const nextAdd = () => {
-    setAddNext(false)
-    setRows([])
-    setSaved([])
-    setNote('')
-    setQueue([])
-    setCollected([])
-    openScreen('add')
-  }
-
   const choose = (id: WiredMethodId) => {
     setMethod(id)
     setError('')
     if (id === 'scan') setStep('scan')
-    else if (id === 'paste') setStep('orders')
+    else if (id === 'paste' && !web) setStep('orders')
+    else if (id === 'paste') openScreen('paste')
     else if (id === 'screenshots') openScreen('screenshots')
     else openScreen('add')
   }
@@ -697,12 +655,7 @@ export function FillDialog({
             )}
             {step === 'choose' &&
               (web ? (
-                <ChooseMethodsWeb
-                  methods={webMethods}
-                  ticked={ticked}
-                  onTicked={setTicked}
-                  onContinue={startTicked}
-                />
+                <ChooseMethodsWeb methods={webMethods} onChoose={choose} />
               ) : (
                 <ChooseMethod methods={phoneMethods} onChoose={choose} />
               ))}
@@ -792,7 +745,6 @@ export function FillDialog({
                   onFillMore={fillMore}
                   onUndoAll={() => void undoAll()}
                   undoing={undoing}
-                  {...(addNext ? { next: { label: 'Next: Add each item', onPress: nextAdd } } : {})}
                 />
               </div>
             )}

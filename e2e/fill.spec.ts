@@ -7,9 +7,8 @@ import { expect, test } from './guard'
 // Rice Water Toner, Gentle Gel Wash (unsure shelf), Lemon Washing-Up Liquid and Lavender Bath
 // Salts (returned).
 
-// Paste is enabled by the e2e build's switch; Add each item is available in every build. These
-// tests go through Choose a method first. The desktop project is the web layout (tick boxes and
-// import screens, 8 Dec 2026), the phone project the phone layout (fill-helpers.ts).
+// Paste is enabled by the e2e build's switch; Add each item is available in every build. Both
+// layouts open an available method directly from its card.
 const WITH_METHODS = '/app/?methods=paste'
 
 // Every test fails on a request to another origin (guard.ts); the fake Supabase is answered in
@@ -254,12 +253,7 @@ test('Read link fills invented details through the local reader', async ({ page 
   await openSignedIn(page, WITH_METHODS)
   await page.getByRole('button', { name: 'Fill my shelves' }).click()
   const dialog = page.getByRole('dialog', { name: 'Fill my shelves' })
-  if (isWebLayout(page)) {
-    await dialog.getByRole('checkbox', { name: 'Add each item' }).check({ force: true })
-    await dialog.getByRole('button', { name: 'Continue' }).click()
-  } else {
-    await dialog.getByRole('button', { name: 'Add each item' }).click()
-  }
+  await dialog.getByRole('button', { name: 'Add each item' }).click()
   const form = dialog.getByRole('region', { name: 'Add an item' })
   const link = form.getByRole('textbox', { name: 'Product link (optional)' })
   await link.fill(
@@ -282,8 +276,7 @@ test('web Fill screens have 5% side margins at 1280px', async ({ page, isMobile 
   expect(steps?.x).toBeCloseTo(64, 0)
   expect((steps?.x ?? 0) + (steps?.width ?? 0)).toBeCloseTo(1216, 0)
 
-  await dialog.getByRole('checkbox', { name: 'Add each item' }).check({ force: true })
-  await dialog.getByRole('button', { name: 'Continue' }).click()
+  await dialog.getByRole('button', { name: 'Add each item' }).click()
   const form = await dialog.getByRole('region', { name: 'Add an item' }).boundingBox()
   expect(form?.x).toBeCloseTo(64, 0)
   expect((form?.x ?? 0) + (form?.width ?? 0)).toBeCloseTo(1216, 0)
@@ -328,7 +321,7 @@ test('the whole flow stays on our origin, with 44px controls and no native pop-u
 })
 
 // ---------------------------------------------------------------------------------------------
-// The web layout (design, 8 Dec 2026)
+// The web layout
 
 test.describe('the web layout', () => {
   test.skip(({ isMobile }) => isMobile, 'the web layout')
@@ -337,7 +330,7 @@ test.describe('the web layout', () => {
     await openSignedIn(page, WITH_METHODS)
     await page.getByRole('button', { name: 'Fill my shelves' }).click()
     const dialog = page.getByRole('dialog', { name: 'Fill my shelves' })
-    await expect(dialog.getByText('Select all that apply.')).toBeVisible()
+    await expect(dialog.getByRole('group', { name: 'Ways to fill your shelves' })).toBeVisible()
     return dialog
   }
 
@@ -375,45 +368,23 @@ test.describe('the web layout', () => {
     expect(await columns()).toBe(2)
   })
 
-  test('ticks run in order into one Review, then Done offers Next: Add each item', async ({
-    page,
-  }) => {
+  test('one tap opens a method screen, with no picker or Done Next button', async ({ page }) => {
     const dialog = await openChoose(page)
-    const continueButton = dialog.getByRole('button', { name: 'Continue' })
-    await expect(continueButton).toBeDisabled()
-    await dialog.getByRole('checkbox', { name: 'Add each item' }).check({ force: true })
-    await dialog.getByRole('checkbox', { name: 'Paste or upload orders' }).check({ force: true })
-    await expect(dialog.getByText(/You'll do them one after another\./)).toBeVisible()
-    await continueButton.click()
-
-    await expect(
-      dialog.getByRole('heading', { name: 'Paste or upload your orders.' }),
-    ).toBeFocused()
-    await expect(dialog.getByText('Remove any with', { exact: false })).toHaveCount(0)
-    await ordersBox(page, dialog).fill('Invented order text')
-    await dialog.getByRole('button', { name: 'Read my orders' }).click()
-    await expect(dialog.getByRole('heading', { name: 'Review 5 Items' })).toBeVisible()
-    await dialog.getByRole('button', { name: 'Add 4 to my shelves' }).click()
-    await expect(dialog.getByRole('heading', { name: '4 Items on Your Shelves' })).toBeFocused()
-
-    await dialog.getByRole('button', { name: 'Next: Add each item' }).click()
+    await expect(dialog.getByRole('button', { name: 'Continue' })).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'Add each item' }).click()
     await expect(dialog.getByRole('heading', { name: 'Add each item.' })).toBeFocused()
     const form = dialog.getByRole('region', { name: 'Add an item' })
-    await form.getByRole('textbox', { name: 'Name' }).fill('Calm Leaf Soothing Toner')
-    await expect(form.getByRole('radio', { name: 'Skincare › Toner' })).toBeChecked()
-    await expect(form.getByRole('radio', { name: 'Skincare › Essence' })).not.toBeChecked()
-    await form.getByRole('textbox', { name: 'Brand' }).fill('Fernleaf')
+    await form.getByRole('textbox', { name: 'Name' }).fill('Bamboo Toothbrush')
     await form.getByRole('button', { name: 'Add item' }).click()
-    await expect(dialog.getByRole('heading', { name: 'Added so Far (1)' })).toBeVisible()
-    await expect(dialog.getByText('Fernleaf · ×1 · Skincare › Toner')).toBeVisible()
     await dialog.getByRole('button', { name: 'Review 1 item' }).click()
     await dialog.getByRole('button', { name: 'Add 1 to my shelves' }).click()
     await expect(dialog.getByRole('heading', { name: '1 Item on Your Shelves' })).toBeFocused()
     await expect(dialog.getByRole('button', { name: /^Next:/ })).toHaveCount(0)
-    await dialog.getByRole('button', { name: 'See my shelves' }).click()
+    await dialog.getByRole('button', { name: 'Fill more' }).click()
+    await dialog.getByRole('button', { name: 'Paste or upload orders' }).click()
     await expect(
-      page.getByRole('button', { name: 'Open Calm Leaf Soothing Toner to edit' }),
-    ).toBeVisible()
+      dialog.getByRole('heading', { name: 'Paste or upload your orders.' }),
+    ).toBeFocused()
   })
 
   test('Paste lists chosen PDFs, each with a remove button, and reads them', async ({ page }) => {

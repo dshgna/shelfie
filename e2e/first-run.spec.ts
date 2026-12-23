@@ -11,7 +11,7 @@ import { addOneItem } from './fill-helpers'
 
 // First run (owner, 28 Nov 2026): real accounts start with empty shelves, and empty shelves open
 // Fill my shelves first, on Choose a method, where unavailable methods say Planned and are greyed
-// out (tick boxes that can't be ticked on the web, from 768px).
+// out.
 // `?empty` stops the e2e build from putting its example items in (src/ui/seed.ts). Each test has
 // a fresh browser context, so IndexedDB starts empty. Invented addresses only.
 
@@ -126,23 +126,26 @@ for (const [width, height] of [
           await expect(dialogOf(page).getByText(QUESTION)).toBeVisible()
         }
       } else {
-        // The web: Upload screenshots and Add each item are enabled, and Scan is a phone-only
-        // card. Continue stays off until something is ticked.
-        await expect(dialogOf(page).getByRole('checkbox')).toHaveCount(5)
+        // The web: Upload screenshots and Add each item open directly; Scan is phone-only.
+        const group = dialogOf(page).getByRole('group', { name: 'Ways to fill your shelves' })
+        await expect(group.getByRole('button')).toHaveCount(5)
         await expect(
-          dialogOf(page).getByRole('checkbox', { name: 'Upload screenshots', exact: true }),
+          group.getByRole('button', { name: 'Upload screenshots', exact: true }),
         ).toBeEnabled()
         await expect(
-          dialogOf(page).getByRole('checkbox', { name: 'Add each item', exact: true }),
+          group.getByRole('button', { name: 'Add each item', exact: true }),
         ).toBeEnabled()
-        const boxes = dialogOf(page).getByRole('checkbox', { name: /, Planned$/ })
-        await expect(boxes).toHaveCount(3)
-        for (const box of await boxes.all()) {
-          await expect(box).toBeDisabled()
-          await expect(box).toHaveAccessibleName(/, Planned$/)
+        const planned = group.locator('button:disabled')
+        await expect(planned).toHaveCount(3)
+        for (const card of await planned.all()) {
+          await expect(card).toBeDisabled()
+          await expect(card).toHaveAccessibleName(
+            /^(Paste or upload orders|Connect email|Connect to a store)$/,
+          )
+          await expect(card).toHaveAttribute('aria-describedby', /.+/)
         }
         await expect(dialogOf(page).locator('[data-phone-only]')).toContainText('Planned')
-        await expect(dialogOf(page).getByRole('button', { name: 'Continue' })).toBeDisabled()
+        await expect(group.getByRole('button', { name: 'Continue' })).toHaveCount(0)
       }
       await expect(page.getByRole('dialog', { name: 'Add Item' })).toHaveCount(0)
     })

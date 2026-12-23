@@ -6,7 +6,6 @@ import {
   type FakeCall,
   type FakeSupabaseOptions,
 } from './fake-supabase'
-import { isWebLayout } from './fill-helpers'
 import { AI_PROVIDER, expect, isForeign, test } from './guard'
 import { jpegSize, stripedPng, withExif } from './images'
 
@@ -26,12 +25,7 @@ async function openScreenshots(
   const calls = await openSignedIn(page, '/app/', options)
   await page.getByRole('button', { name: 'Fill my shelves' }).click()
   const dialog = page.getByRole('dialog', { name: 'Fill my shelves' })
-  if (isWebLayout(page)) {
-    await dialog.getByRole('checkbox', { name: 'Upload screenshots' }).check({ force: true })
-    await dialog.getByRole('button', { name: 'Continue' }).click()
-  } else {
-    await dialog.getByRole('button', { name: 'Upload screenshots', exact: true }).click()
-  }
+  await dialog.getByRole('button', { name: /^Upload screenshots/ }).click()
   await expect(
     dialog.getByRole('heading', { name: 'Upload screenshots of your orders.' }),
   ).toBeFocused()
