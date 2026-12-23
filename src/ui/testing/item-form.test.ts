@@ -72,6 +72,8 @@ describe('form values', () => {
       name: '',
       brand: '',
       size: '',
+      ecoFriendly: false,
+      rooms: [],
       count: '1',
       bought: '',
       category: 'kitchen',
@@ -86,6 +88,8 @@ describe('form values', () => {
       name: item.name,
       brand: item.brand,
       size: item.size,
+      ecoFriendly: item.ecoFriendly,
+      rooms: item.rooms,
       count: '4',
       bought: '',
       category: item.category,
@@ -109,6 +113,8 @@ describe('buildEdit', () => {
       name: '  Lemon Soap  ',
       brand: ' Exampleside ',
       size: ' 250 ml ',
+      ecoFriendly: true,
+      rooms: ['Kitchen', 'Living room'],
       count: '5',
       category: 'kitchen',
       group: 'Hand Soap',
@@ -120,6 +126,8 @@ describe('buildEdit', () => {
       name: 'Lemon Soap',
       brand: 'Exampleside',
       size: '250 ml',
+      ecoFriendly: true,
+      rooms: ['Kitchen', 'Living room'],
       quantity: 5,
       category: 'kitchen',
       group: 'Hand Soap',
@@ -222,6 +230,8 @@ describe('buildNew', () => {
       quantity: 1,
       unit: 'bottle',
       size: '500 ml',
+      ecoFriendly: false,
+      rooms: [],
       lifeDays: 30,
       startedOn: stock.startedOn,
       reorder: { kind: 'share', share: DEFAULT_SHARE },
@@ -251,6 +261,14 @@ describe('buildNew', () => {
   it('uses the typical estimate for blank days', () => {
     const result = okNew(addValues({ days: '' }))
     expect(result.item.lifeDays).toBe(guessDays('Lemon Dish Soap', '500 ml', 'bottle', 'kitchen'))
+  })
+
+  it('saves the eco-friendly choice and selected rooms on a new item', () => {
+    const result = okNew(addValues({ ecoFriendly: true, rooms: ['Kitchen', 'Living room'] }))
+    expect(result.item).toMatchObject({
+      ecoFriendly: true,
+      rooms: ['Kitchen', 'Living room'],
+    })
   })
 
   it('leaves out the start date when everything bought is used up', () => {

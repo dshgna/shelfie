@@ -34,6 +34,8 @@ export function makeItem(overrides: Partial<Item> = {}): Item {
     quantity: 3,
     unit: 'tube',
     size: '75 ml',
+    ecoFriendly: false,
+    rooms: [],
     reorder: { kind: 'count', atOrBelow: 1 },
     buyUpTo: 3,
     notes: '',

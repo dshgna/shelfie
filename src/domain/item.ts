@@ -45,6 +45,20 @@ export type Category = (typeof CATEGORIES)[number]
  */
 export type Group = string
 
+/** Common rooms an item can be used in. */
+export const ROOMS = [
+  'Bathroom',
+  'Bedroom',
+  'Hallway',
+  'Kitchen',
+  'Laundry room',
+  'Living room',
+  'Utility room',
+  'Other',
+] as const
+
+export type Room = (typeof ROOMS)[number]
+
 /**
  * Each category's default groups, in display order. Prototype `CATS[cat].subs` (skincare's come
  * from the routine `STEPS`). The prototype's pickers also offer 'Other' in every category.
@@ -164,6 +178,10 @@ export interface Item {
   unit: Unit
   /** Free text such as "500 ml"; '' when not set. */
   size: string
+  /** Whether the product is eco-friendly. */
+  ecoFriendly: boolean
+  /** Rooms where the item is used; an item can be used in more than one room. */
+  rooms: Room[]
   /**
    * About how many days one lasts (prototype `life`; 0 there means not set).
    * Whole number, 0 or more: checked by validateItem.

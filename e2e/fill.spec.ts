@@ -368,15 +368,36 @@ test.describe('the web layout', () => {
     expect(await columns()).toBe(2)
   })
 
-  test('one tap opens a method screen, with no picker or Done Next button', async ({ page }) => {
+  test('one tap opens a method screen, Review has Back and right-aligned Edit, with no Next button', async ({
+    page,
+    isMobile,
+  }) => {
+    if (!isMobile) await page.setViewportSize({ width: 1600, height: 900 })
     const dialog = await openChoose(page)
     await expect(dialog.getByRole('button', { name: 'Continue' })).toHaveCount(0)
     await dialog.getByRole('button', { name: 'Add each item' }).click()
     await expect(dialog.getByRole('heading', { name: 'Add each item.' })).toBeFocused()
     const form = dialog.getByRole('region', { name: 'Add an item' })
     await form.getByRole('textbox', { name: 'Name' }).fill('Bamboo Toothbrush')
-    await form.getByRole('button', { name: 'Add item' }).click()
     await dialog.getByRole('button', { name: 'Review 1 item' }).click()
+    if (!isMobile) {
+      const reviewCard = await dialog.locator('section.rounded-3xl').boundingBox()
+      expect(reviewCard?.width).toBeGreaterThan((page.viewportSize()?.width ?? 0) * 0.85)
+    }
+    await expect(dialog.getByRole('button', { name: 'Back' })).toBeVisible()
+    if (!isMobile) {
+      const edit = await dialog
+        .getByRole('button', { name: 'Edit details of Bamboo Toothbrush' })
+        .boundingBox()
+      const gift = await dialog
+        .getByRole('button', { name: 'Gift or return: Bamboo Toothbrush' })
+        .boundingBox()
+      expect(edit?.x).toBeGreaterThan(gift?.x ?? Number.POSITIVE_INFINITY)
+    }
+    await dialog.getByRole('button', { name: 'Back' }).click()
+    await expect(dialog.getByRole('heading', { name: 'Added so Far (1)' })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Review 1 item' }).click()
+    await expect(dialog.getByRole('heading', { name: 'Review 1 Item' })).toBeVisible()
     await dialog.getByRole('button', { name: 'Add 1 to my shelves' }).click()
     await expect(dialog.getByRole('heading', { name: '1 Item on Your Shelves' })).toBeFocused()
     await expect(dialog.getByRole('button', { name: /^Next:/ })).toHaveCount(0)

@@ -11,6 +11,7 @@ import {
   type Category,
   type Group,
   type Item,
+  type Room,
   type Unit,
 } from '../domain/item'
 import { isValidRecordQuantity, type ItemPurchaseRecord } from '../domain/item-purchase-record'
@@ -24,6 +25,8 @@ export interface FormValues {
   name: string
   brand: string
   size: string
+  ecoFriendly: boolean
+  rooms: Room[]
   /** Units bought (adding) or in stock (editing). */
   count: string
   /** The purchase date, YYYY-MM-DD; '' means today. Adding only. */
@@ -71,6 +74,8 @@ export function newValues(category: Category = 'kitchen'): FormValues {
     name: '',
     brand: '',
     size: '',
+    ecoFriendly: false,
+    rooms: [],
     count: '1',
     bought: '',
     category,
@@ -84,6 +89,8 @@ export function valuesFromItem(item: Item): FormValues {
     name: item.name,
     brand: item.brand,
     size: item.size,
+    ecoFriendly: item.ecoFriendly ?? false,
+    rooms: item.rooms ?? [],
     count: String(item.quantity),
     bought: '',
     category: item.category,
@@ -146,6 +153,8 @@ export function buildEdit(item: Item, values: FormValues, today: IsoDate): EditR
     name: values.name.trim(),
     brand: values.brand.trim(),
     size: values.size.trim(),
+    ecoFriendly: values.ecoFriendly,
+    rooms: [...values.rooms],
     quantity,
     category: values.category,
     group: values.group || 'Other',
@@ -209,6 +218,8 @@ export function buildNew(
     quantity: Number.isFinite(count) ? count : 0,
     unit,
     size: values.size.trim(),
+    ecoFriendly: values.ecoFriendly,
+    rooms: [...values.rooms],
     reorder: { kind: 'share', share: DEFAULT_SHARE },
     buyUpTo: BUY_ONE.includes(unit) ? 1 : 2,
     notes: '',

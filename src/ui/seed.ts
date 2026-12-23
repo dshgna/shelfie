@@ -51,6 +51,8 @@ function example(
   const item: Omit<Item, 'updatedAt'> = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     householdId,
+    ecoFriendly: false,
+    rooms: [],
     reorder: { kind: 'count', atOrBelow: 1 },
     buyUpTo: purchase.bought,
     notes: '',

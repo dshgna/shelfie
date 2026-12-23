@@ -26,6 +26,21 @@ export function ItemRow({ item, today, onOpen, eyebrow }: ItemRowProps) {
       data-item-id={item.id}
       className="relative flex min-w-0 flex-col gap-1.5 rounded-2xl border border-line bg-surface p-3.5 hover:bg-surface-2"
     >
+      <Button
+        aria-label={`Edit ${item.name}`}
+        onPress={() => onOpen(item)}
+        className="absolute top-1 right-1 z-10 grid size-11 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          width="14"
+          height="14"
+          className="fill-none stroke-current [stroke-width:1.5] [stroke-linecap:round] [stroke-linejoin:round]"
+        >
+          <path d="m10.5 2.5 3 3M2 14l3.2-.7L13.5 5a2.1 2.1 0 0 0-3-3L2.7 9.8 2 14Z" />
+        </svg>
+      </Button>
       {eyebrow && <p className="m-0 text-xs font-semibold text-muted">{eyebrow}</p>}
       <div className="flex items-center gap-3.5">
         <img

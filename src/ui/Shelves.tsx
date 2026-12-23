@@ -148,12 +148,11 @@ export function Shelves({ categories, empty, today, onOpen, routine }: ShelvesPr
     )
   }
   const skincare = categories.find((category) => category.category === 'skincare')
-  // Unfiltered, the routine shows even with no skincare items, so its gaps can be filled.
-  const showRoutine = routine.visible && (skincare !== undefined || !routine.filtersActive)
+  const shownSkincare = skincare?.shelves.flatMap((shelf) => shelf.items) ?? []
+  const showRoutine = routine.visible && shownSkincare.length > 0
   if (categories.length === 0 && !showRoutine) {
     return <p className="text-muted">Nothing matches those filters. Try loosening them a little.</p>
   }
-  const shownSkincare = skincare?.shelves.flatMap((shelf) => shelf.items) ?? []
   return (
     <div className="flex flex-col gap-6">
       {showRoutine && (

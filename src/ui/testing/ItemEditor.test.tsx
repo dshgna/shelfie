@@ -13,6 +13,70 @@ afterEach(() => {
 })
 
 describe('ItemEditor product link', () => {
+  it('uses a full-screen editor dialog', () => {
+    const repository: ItemRepository = {
+      list: vi.fn(async () => []),
+      get: vi.fn(async () => undefined),
+      put: vi.fn(async (item) => item),
+      putWithPurchase: vi.fn(async () => {
+        throw new Error('not used')
+      }),
+      remove: vi.fn(async () => {}),
+      subscribe: vi.fn(() => () => {}),
+    }
+    render(
+      <ItemEditor
+        target={{ kind: 'add', householdId: 'household-invented' }}
+        repository={repository}
+        today="2026-12-24"
+        onClose={() => {}}
+      />,
+    )
+
+    expect(screen.getByRole('dialog').parentElement?.className).toContain('h-dvh')
+  })
+
+  it('saves the eco-friendly choice and multiple selected rooms', async () => {
+    const user = userEvent.setup()
+    const putWithPurchase: ItemRepository['putWithPurchase'] = vi.fn(async (item, purchase) => ({
+      item: { ...item, updatedAt: '2026-12-24T12:00:00.000Z' },
+      purchase: {
+        ...purchase,
+        addedAt: '2026-12-24T12:00:00.000Z',
+        updatedAt: '2026-12-24T12:00:00.000Z',
+      },
+    }))
+    const repository: ItemRepository = {
+      list: vi.fn(async () => []),
+      get: vi.fn(async () => undefined),
+      put: vi.fn(async (item) => ({ ...item, updatedAt: '2026-12-24T12:00:00.000Z' })),
+      putWithPurchase,
+      remove: vi.fn(async () => {}),
+      subscribe: vi.fn(() => () => {}),
+    }
+    render(
+      <ItemEditor
+        target={{ kind: 'add', householdId: 'household-invented' }}
+        repository={repository}
+        today="2026-12-24"
+        onClose={() => {}}
+      />,
+    )
+    await user.type(screen.getByLabelText('Name'), 'Invented Dish Soap')
+    await user.click(screen.getByRole('checkbox', { name: 'Eco-friendly' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Kitchen' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Living room' }))
+    await user.click(screen.getByRole('button', { name: 'Save item' }))
+
+    expect(putWithPurchase).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ecoFriendly: true,
+        rooms: ['Kitchen', 'Living room'],
+      }),
+      expect.any(Object),
+    )
+  })
+
   it('fills only empty fields and saves the cleaned shop link on the item', async () => {
     const user = userEvent.setup()
     const putWithPurchase: ItemRepository['putWithPurchase'] = vi.fn(async (item, purchase) => ({

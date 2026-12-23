@@ -493,13 +493,24 @@ export function FillDialog({
     }
   }
 
-  const reviewAdded = () => {
+  const updateAdded = (items: AddedItem[]) => {
+    setAdded(items)
+    setRows([])
+  }
+
+  const reviewAdded = (itemsToReview: readonly AddedItem[]) => {
     setError('')
+    const unchanged =
+      itemsToReview.length === added.length &&
+      itemsToReview.every((item, index) => item === added[index])
+    if (unchanged && rows.length > 0) {
+      setStep('review')
+      return
+    }
     toReview(
-      rowsFromReply({ rows: added.map((item) => rawRow(item, today)) }, today),
+      rowsFromReply({ rows: itemsToReview.map((item) => rawRow(item, today)) }, today),
       "I couldn't find any items to review.",
     )
-    setAdded([])
   }
 
   // Upload screenshots: the pictures, read one at a time; their items go on like any screen's.
@@ -678,7 +689,7 @@ export function FillDialog({
                 headingRef={screenHeading}
                 today={today}
                 items={added}
-                onItems={setAdded}
+                onItems={updateAdded}
                 onReview={reviewAdded}
                 onChoose={web ? openScreen : choosePhone}
                 reader={productLinkReader}
@@ -708,7 +719,7 @@ export function FillDialog({
               <StoreScreen methods={webMethods} headingRef={screenHeading} onChoose={openScreen} />
             )}
             {step === 'orders' && (
-              <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+              <div className="flex w-full flex-col gap-4">
                 <OrdersStep
                   onRead={(text) => void read(text)}
                   onAddEach={() => openScreen('add')}
@@ -716,9 +727,7 @@ export function FillDialog({
               </div>
             )}
             {step === 'review' && (
-              <div
-                className={`mx-auto flex w-full flex-col ${wide ? 'max-w-[72rem]' : 'max-w-2xl'}`}
-              >
+              <div className="flex w-full flex-col">
                 <ReviewStep
                   key={rows.map((row) => row.key).join()}
                   rows={rows}
@@ -729,13 +738,12 @@ export function FillDialog({
                   saving={saving}
                   onRows={setRows}
                   onAdd={() => void add()}
+                  onBack={back}
                 />
               </div>
             )}
             {step === 'done' && (
-              <div
-                className={`mx-auto flex min-h-0 w-full flex-1 flex-col ${wide ? 'max-w-[72rem]' : 'max-w-2xl'}`}
-              >
+              <div className="flex min-h-0 w-full flex-1 flex-col">
                 <DoneStep
                   saved={saved}
                   note={note}

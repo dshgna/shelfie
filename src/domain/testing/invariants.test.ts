@@ -34,6 +34,7 @@ function deepFreeze<T>(value: T): T {
  */
 function snapshot<T>(value: T): T {
   if (typeof value !== 'object' || value === null) return value
+  if (Array.isArray(value)) return value.map(snapshot) as T
   const copy: Record<string, unknown> = {}
   for (const [key, child] of Object.entries(value)) copy[key] = snapshot(child)
   return copy as T

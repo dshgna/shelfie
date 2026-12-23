@@ -4,9 +4,9 @@
 // focus to whatever opened it.
 
 import { useRef, useState, type RefObject } from 'react'
-import { Button, Dialog, Form, Heading, Modal, ModalOverlay } from 'react-aria-components'
+import { Button, Checkbox, Dialog, Form, Heading, Modal, ModalOverlay } from 'react-aria-components'
 import type { IsoDate } from '../domain/dates'
-import type { Category, Group, Item } from '../domain/item'
+import { ROOMS, type Category, type Group, type Item, type Room } from '../domain/item'
 import type { ItemRepository } from '../storage/repository'
 import type { SettingsRepository } from '../storage/settings-repository'
 import {
@@ -31,7 +31,15 @@ import {
   type FormValues,
   type NewResult,
 } from './item-form'
-import { BUTTON, CATEGORY_OPTIONS, DANGER, Field, FieldSelect, SECONDARY } from './fields'
+import {
+  BUTTON,
+  CATEGORY_OPTIONS,
+  DANGER,
+  Field,
+  FieldSelect,
+  FOCUS_LABEL,
+  SECONDARY,
+} from './fields'
 import {
   LINK_PRIVACY,
   PRODUCT_LINK_ASK_FAILED,
@@ -47,6 +55,8 @@ import {
 const OVERLAY =
   'fixed inset-0 z-20 flex items-center justify-center bg-bg/80 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]'
 const PANEL = 'flex max-h-full w-full min-w-0 flex-col rounded-3xl border border-line bg-surface'
+const EDITOR_OVERLAY = 'fixed inset-0 z-20 flex bg-bg'
+const EDITOR_PANEL = 'flex h-dvh w-full min-w-0 flex-col bg-surface'
 
 export type EditorTarget =
   | { kind: 'edit'; item: Item }
@@ -295,10 +305,10 @@ export function ItemEditor({
         if (!open) onClose()
       }}
       isDismissable
-      className={OVERLAY}
+      className={EDITOR_OVERLAY}
     >
-      <Modal className={`${PANEL} max-w-xl`}>
-        <Dialog className="flex min-h-0 flex-1 flex-col outline-none">
+      <Modal className={EDITOR_PANEL}>
+        <Dialog className="flex min-h-0 flex-1 flex-col safe-top safe-x safe-bottom outline-none">
           <Form
             validationBehavior="aria"
             onSubmit={(event) => {
@@ -441,6 +451,74 @@ export function ItemEditor({
                       : 'Optional.'
                   }
                 />
+                <div className="md:col-span-2">
+                  <Checkbox
+                    isSelected={values.ecoFriendly}
+                    onChange={(ecoFriendly) => set({ ecoFriendly })}
+                    className={`group flex min-h-11 cursor-pointer items-center gap-3 rounded-xl ${FOCUS_LABEL}`}
+                  >
+                    {({ isSelected }) => (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className={`grid size-5 flex-none place-items-center rounded border-2 ${isSelected ? 'border-accent bg-accent text-surface' : 'border-edge bg-surface'}`}
+                        >
+                          {isSelected && (
+                            <svg
+                              viewBox="0 0 16 16"
+                              width="14"
+                              height="14"
+                              className="fill-none stroke-current [stroke-width:2.4] [stroke-linecap:round] [stroke-linejoin:round]"
+                            >
+                              <path d="M3 8.5l3.2 3L13 4.5" />
+                            </svg>
+                          )}
+                        </span>
+                        <span className="font-semibold">Eco-friendly</span>
+                      </>
+                    )}
+                  </Checkbox>
+                </div>
+                <fieldset className="m-0 min-w-0 border-0 p-0 md:col-span-2">
+                  <legend className="mb-1 text-sm font-semibold">Rooms</legend>
+                  <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-3">
+                    {ROOMS.map((room: Room) => (
+                      <Checkbox
+                        key={room}
+                        isSelected={values.rooms.includes(room)}
+                        onChange={(selected) =>
+                          set({
+                            rooms: selected
+                              ? [...values.rooms, room]
+                              : values.rooms.filter((current) => current !== room),
+                          })
+                        }
+                        className={`group flex min-h-11 cursor-pointer items-center gap-3 rounded-xl ${FOCUS_LABEL}`}
+                      >
+                        {({ isSelected }) => (
+                          <>
+                            <span
+                              aria-hidden="true"
+                              className={`grid size-5 flex-none place-items-center rounded border-2 ${isSelected ? 'border-accent bg-accent text-surface' : 'border-edge bg-surface'}`}
+                            >
+                              {isSelected && (
+                                <svg
+                                  viewBox="0 0 16 16"
+                                  width="14"
+                                  height="14"
+                                  className="fill-none stroke-current [stroke-width:2.4] [stroke-linecap:round] [stroke-linejoin:round]"
+                                >
+                                  <path d="M3 8.5l3.2 3L13 4.5" />
+                                </svg>
+                              )}
+                            </span>
+                            <span>{room}</span>
+                          </>
+                        )}
+                      </Checkbox>
+                    ))}
+                  </div>
+                </fieldset>
               </div>
               {errors.other.length > 0 && (
                 <div role="alert" className="text-sm font-semibold text-danger">

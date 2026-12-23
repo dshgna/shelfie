@@ -2,11 +2,12 @@
 
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AddedItem } from '../add-items'
 import {
   ADD_FAILED,
+  BRAND_MISSING_WARNING,
   BOUGHT_IN_FUTURE,
   LINK_PRIVACY,
   NAME_NEEDED,
@@ -38,24 +39,31 @@ const DETAILS = {
 function Harness({
   items = [],
   onItems = vi.fn(),
+  onReview = vi.fn(),
   reader = { read: vi.fn(async () => ({ status: 'found' as const, details: DETAILS })) },
   web = true,
 }: {
   items?: readonly AddedItem[]
   onItems?: (items: AddedItem[]) => void
+  onReview?: (items: AddedItem[]) => void
   reader?: ProductLinkReader
   web?: boolean
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const [currentItems, setCurrentItems] = useState(items)
+  const saveItems = (next: AddedItem[]) => {
+    setCurrentItems(next)
+    onItems(next)
+  }
   return (
     <AddItemsScreen
       methods={methodsFor(web, new Set(['add']), IMPORT_METHODS)}
       web={web}
       headingRef={headingRef}
       today={TODAY}
-      items={items}
-      onItems={onItems}
-      onReview={() => {}}
+      items={currentItems}
+      onItems={saveItems}
+      onReview={onReview}
       onChoose={() => {}}
       reader={reader}
     />
@@ -70,7 +78,7 @@ function renderScreen(props: Parameters<typeof Harness>[0] = {}) {
 
 const input = (form: HTMLElement, label: string) =>
   within(form).getByLabelText(label) as HTMLInputElement
-const clickAdd = (form: HTMLElement) => within(form).getByRole('button', { name: 'Add item' })
+const clickReview = () => screen.getByRole('button', { name: /^Review \d+ items?$/ })
 const typeLink = async (user: ReturnType<typeof userEvent.setup>, form: HTMLElement) => {
   await user.type(input(form, 'Product link (optional)'), 'https://shop.example/product/1')
   await user.click(within(form).getByRole('button', { name: 'Read link' }))
@@ -82,14 +90,22 @@ afterEach(() => {
 })
 
 describe('Add each item link reading', () => {
-  it('uses the invented mock details and retains the shop URL on the draft', async () => {
-    const { user, form } = renderScreen()
+  it('automatically stages a complete link read and keeps its shop URL', async () => {
+    const onItems = vi.fn()
+    const { user, form } = renderScreen({ onItems })
     await user.type(input(form, 'Product link (optional)'), 'https://shop.example/product/1')
     await user.click(within(form).getByRole('button', { name: 'Read link' }))
-    expect(input(form, 'Name').value).toBe('Calm Leaf Toner')
-    expect(input(form, 'Brand').value).toBe('Meadowbrook')
-    expect(within(form).getByText('Filled in from Green Grove')).toBeTruthy()
-    expect(input(form, 'Product link (optional)').value).toBe('https://shop.example/product/1')
+    expect(onItems).toHaveBeenCalledWith([
+      expect.objectContaining({
+        name: DETAILS.name,
+        brand: DETAILS.brand,
+        size: DETAILS.size,
+        link: 'https://shop.example/product/1',
+      }),
+    ])
+    expect(screen.getByRole('heading', { name: 'Added so Far (1)' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Review 1 item' })).toBeTruthy()
+    expect(within(form).queryByRole('button', { name: 'Add item' })).toBeNull()
   })
 
   it('strips tracking parameters, keeps the cleaned shop link, and shows phone privacy copy', async () => {
@@ -111,15 +127,6 @@ describe('Add each item link reading', () => {
 
     expect(read).toHaveBeenCalledTimes(1)
     expect(read).toHaveBeenCalledWith('https://shop.example/product/1?variant=blue')
-    expect(input(form, 'Product link (optional)').value).toBe(
-      'https://shop.example/product/1?variant=blue',
-    )
-    expect(input(form, 'Name').value).toBe(DETAILS.name)
-    expect(input(form, 'Brand').value).toBe(DETAILS.brand)
-    expect(input(form, 'Size').value).toBe(DETAILS.size)
-    expect(within(form).getByText('Filled in from Green Grove')).toBeTruthy()
-
-    await user.click(clickAdd(form))
     expect(onItems).toHaveBeenCalledWith([
       expect.objectContaining({
         name: DETAILS.name,
@@ -139,7 +146,8 @@ describe('Add each item link reading', () => {
       pageText: 'Invented public page text',
     }))
     const ask = vi.fn(async () => ({ status: 'found' as const, details: DETAILS }))
-    const { user, form } = renderScreen({ reader: { read, ask } })
+    const onItems = vi.fn()
+    const { user, form } = renderScreen({ reader: { read, ask }, onItems })
     await user.type(input(form, 'Name'), 'Typed name')
     await user.type(input(form, 'Product link (optional)'), 'https://shop.example/product/1')
     await user.click(within(form).getByRole('button', { name: 'Read link' }))
@@ -149,9 +157,14 @@ describe('Add each item link reading', () => {
     expect(within(form).getByText(PRODUCT_LINK_ASK_TEXT)).toBeTruthy()
     await user.click(within(form).getByRole('button', { name: 'Ask Shelfie to read this page' }))
     expect(ask).toHaveBeenCalledWith('Invented public page text')
-    expect(input(form, 'Name').value).toBe('Typed name')
-    expect(input(form, 'Brand').value).toBe(DETAILS.brand)
-    expect(input(form, 'Size').value).toBe(DETAILS.size)
+    expect(onItems).toHaveBeenCalledWith([
+      expect.objectContaining({
+        name: 'Typed name',
+        brand: DETAILS.brand,
+        size: DETAILS.size,
+        link: 'https://shop.example/product/1',
+      }),
+    ])
   })
 
   it('requires a full HTTPS URL and associates the message with the field', async () => {
@@ -234,11 +247,12 @@ describe('Add each item link reading', () => {
 })
 
 describe('Add each item inline validation', () => {
-  it('requires a name only after Add item and clears the error as soon as it is fixed', async () => {
+  it('requires a name on Review and clears the error as soon as it is fixed', async () => {
     const { user, form } = renderScreen()
     const name = input(form, 'Name')
     expect(within(form).queryByText(NAME_NEEDED)).toBeNull()
-    await user.click(clickAdd(form))
+    await user.type(input(form, 'Brand'), 'Meadowbrook')
+    await user.click(clickReview())
     expect(within(form).getByText(NAME_NEEDED)).toBeTruthy()
     expect(name.getAttribute('aria-invalid')).toBe('true')
     expect(name.getAttribute('aria-describedby')).toBeTruthy()
@@ -251,7 +265,7 @@ describe('Add each item inline validation', () => {
     const { user, form } = renderScreen()
     const name = input(form, 'Name')
     await user.type(name, 'a'.repeat(151))
-    await user.click(clickAdd(form))
+    await user.click(clickReview())
     expect(within(form).getByText(NAME_TOO_LONG)).toBeTruthy()
     expect(name.getAttribute('aria-invalid')).toBe('true')
     expect(name).toBe(document.activeElement)
@@ -262,7 +276,7 @@ describe('Add each item inline validation', () => {
     await user.type(input(form, 'Name'), 'Rice Toner')
     const size = input(form, 'Size')
     await user.type(size, 'big bottle')
-    await user.click(clickAdd(form))
+    await user.click(clickReview())
     expect(within(form).getByText(SIZE_UNREADABLE)).toBeTruthy()
     expect(size.getAttribute('aria-invalid')).toBe('true')
     expect(size.getAttribute('aria-describedby')).toBeTruthy()
@@ -274,19 +288,19 @@ describe('Add each item inline validation', () => {
     await user.type(input(form, 'Name'), 'Rice Toner')
     const bought = input(form, 'Bought')
     fireEvent.change(bought, { target: { value: '2026-12-24' } })
-    await user.click(clickAdd(form))
+    await user.click(clickReview())
     expect(within(form).getByText(BOUGHT_IN_FUTURE)).toBeTruthy()
     expect(bought.getAttribute('aria-invalid')).toBe('true')
     expect(bought.getAttribute('aria-describedby')).toBeTruthy()
     expect(bought).toBe(document.activeElement)
   })
 
-  it('requires a choice or a new shelf after opening Other shelf', async () => {
+  it('requires a choice or a new shelf after opening the shelf editor', async () => {
     const { user, form } = renderScreen()
-    await user.type(input(form, 'Name'), 'Rice Toner')
-    await user.click(within(form).getByRole('button', { name: 'Other shelf' }))
+    await user.type(input(form, 'Name'), 'Odd Widget')
+    await user.click(within(form).getByRole('button', { name: 'Edit shelf' }))
     const other = input(form, 'Other shelf')
-    await user.click(clickAdd(form))
+    await user.click(clickReview())
     expect(within(form).getByText(SHELF_NEEDED)).toBeTruthy()
     expect(other.getAttribute('aria-invalid')).toBe('true')
     expect(other.getAttribute('aria-describedby')).toBeTruthy()
@@ -302,17 +316,27 @@ describe('Add each item inline validation', () => {
     expect(input(form, 'Name')).toBe(document.activeElement)
   })
 
-  it('shows the save failure on Add item if adding the draft fails', async () => {
+  it('shows a save failure if staging the draft for Review fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const onItems = () => {
       throw new Error('test failure')
     }
     const { user, form } = renderScreen({ onItems })
     await user.type(input(form, 'Name'), 'Rice Toner')
-    await user.click(clickAdd(form))
+    await user.click(clickReview())
     expect(within(form).getByText(ADD_FAILED)).toBeTruthy()
-    expect(
-      within(form).getByRole('button', { name: 'Add item' }).getAttribute('aria-describedby'),
-    ).toBe('add-item-save-error')
+    expect(within(form).getByRole('alert').getAttribute('id')).toBe('add-item-save-error')
+  })
+
+  it('keeps an item as a reviewable draft when the link reader cannot find its brand', async () => {
+    const read = vi.fn(async () => ({
+      status: 'found' as const,
+      details: { ...DETAILS, brand: '' },
+    }))
+    const { user, form } = renderScreen({ reader: { read } })
+    await typeLink(user, form)
+    expect(input(form, 'Name').value).toBe(DETAILS.name)
+    expect(within(form).getByText(BRAND_MISSING_WARNING)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Review 1 item' })).toBeTruthy()
   })
 })

@@ -35,7 +35,6 @@ export async function addOneItem(
   await form.getByRole('textbox', { name: 'Name' }).fill(name)
   for (let n = 1; n < count; n++) await form.getByRole('button', { name: /^One more/ }).click()
   await expect(form.getByRole('radio', { name: new RegExp(`^${shelf} ›`) })).toBeChecked()
-  await form.getByRole('button', { name: 'Add item' }).click()
   await dialog.getByRole('button', { name: 'Review 1 item' }).click()
   await dialog.getByRole('button', { name: 'Add 1 to my shelves' }).click()
   await dialog.getByRole('button', { name: 'See my shelves' }).click()

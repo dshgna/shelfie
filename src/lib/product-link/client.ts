@@ -1,7 +1,7 @@
 import { getSupabaseClient } from '../../auth/client'
 import { cleanProductLink, readProductLinkLocally } from '../../domain/product-link'
 import type { SettingsRepository } from '../../storage/settings-repository'
-import type { ProductDetails, ProductLinkReader } from './reader'
+import type { ProductDetails, ProductLinkReader, ProductLinkResult } from './reader'
 
 interface LinkReply {
   status?: unknown
@@ -33,6 +33,14 @@ function detailsFrom(value: LinkReply, link: string): ProductDetails | undefined
   }
 }
 
+function localResult(details: ProductDetails | undefined): ProductLinkResult | undefined {
+  if (!details) return undefined
+  return {
+    status: details.size.trim() === '' ? 'partial' : 'found',
+    details,
+  }
+}
+
 export function createAppProductLinkReader(
   settings: SettingsRepository | undefined,
 ): ProductLinkReader {
@@ -41,41 +49,62 @@ export function createAppProductLinkReader(
       const link = cleanProductLink(value)
       if (!link) return { status: 'unreadable' }
       const local = readProductLinkLocally(link)
-      if (local) {
-        return {
-          status: local.size === '' ? 'partial' : 'found',
-          details: {
+      const localDetails = local
+        ? {
             name: local.name,
             brand: local.brand,
             size: local.size,
             shop: local.shop,
             link: local.link,
             ...(local.count !== undefined ? { count: local.count } : {}),
-          },
-        }
+          }
+        : undefined
+      const localFallback = localResult(localDetails)
+      if (localDetails?.brand.trim() && localDetails.size.trim()) {
+        return localFallback ?? { status: 'unreadable' }
       }
-      if (new URL(link).protocol !== 'https:') return { status: 'unreadable' }
-      if (!settings) return { status: 'online-off' }
+      if (new URL(link).protocol !== 'https:') return localFallback ?? { status: 'unreadable' }
+      if (typeof window !== 'undefined' && !navigator.onLine) {
+        return localFallback ?? { status: 'offline' }
+      }
+      if (!settings) return localFallback ?? { status: 'online-off' }
       try {
-        if ((await settings.getUserPrefs()).linkLookup !== true) return { status: 'online-off' }
+        if ((await settings.getUserPrefs()).linkLookup !== true) {
+          return localFallback ?? { status: 'online-off' }
+        }
       } catch {
-        return { status: 'unavailable' }
+        return localFallback ?? { status: 'unavailable' }
       }
-      if (!(await signedIn())) return { status: 'sign-in' }
+      if (!(await signedIn())) return localFallback ?? { status: 'sign-in' }
 
       const { data, error } = await getSupabaseClient().functions.invoke('read-link', {
         body: { url: link },
       })
-      if (error || typeof data !== 'object' || data === null) return { status: 'unreadable' }
-      const reply = data as LinkReply
-      const details = detailsFrom(reply, link)
-      if (details) return { status: details.size === '' ? 'partial' : 'found', details }
-      if (reply.status === 'needs-ai' && typeof reply.pageText === 'string') {
-        return { status: 'needs-ai', pageText: reply.pageText }
+      if (error || typeof data !== 'object' || data === null) {
+        return localFallback ?? { status: 'unreadable' }
       }
-      if (reply.status === 'list') return { status: 'list' }
-      if (reply.status === 'sign-in') return { status: 'sign-in' }
-      return { status: 'unreadable' }
+      const reply = data as LinkReply
+      const remoteDetails = detailsFrom(reply, link)
+      if (remoteDetails) {
+        const details = {
+          ...remoteDetails,
+          name: remoteDetails.name.trim() ? remoteDetails.name : (localDetails?.name ?? ''),
+          brand: remoteDetails.brand.trim() ? remoteDetails.brand : (localDetails?.brand ?? ''),
+          size: remoteDetails.size.trim() ? remoteDetails.size : (localDetails?.size ?? ''),
+          ...(localDetails?.count !== undefined ? { count: localDetails.count } : {}),
+        }
+        return { status: details.size.trim() === '' ? 'partial' : 'found', details }
+      }
+      if (reply.status === 'needs-ai' && typeof reply.pageText === 'string') {
+        return {
+          status: 'needs-ai',
+          pageText: reply.pageText,
+          ...(localDetails ? { details: localDetails } : {}),
+        }
+      }
+      if (reply.status === 'list') return localFallback ?? { status: 'list' }
+      if (reply.status === 'sign-in') return localFallback ?? { status: 'sign-in' }
+      return localFallback ?? { status: 'unreadable' }
     },
     async ask(pageText) {
       if (!(await signedIn())) return { status: 'sign-in' }

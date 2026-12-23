@@ -12,7 +12,7 @@ export interface ProductDetails {
 export type ProductLinkResult =
   | { status: 'found'; details: ProductDetails }
   | { status: 'partial'; details: ProductDetails }
-  | { status: 'needs-ai'; pageText: string }
+  | { status: 'needs-ai'; pageText: string; details?: ProductDetails }
   | { status: 'unreadable' | 'list' | 'sign-in' | 'offline' | 'online-off' | 'unavailable' }
 
 export interface ProductLinkReader {

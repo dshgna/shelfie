@@ -3,8 +3,8 @@
 // rows (To check first when anything needs checking). Each row has one Edit (the inline editor,
 // RowEditor), the shelf chips when Shelfie is unsure, the lifetime estimate ("Typical estimate"
 // or "Edited by you" with "Use typical"), and "Gift or return", which dims the row: "Won't be
-// added". Phone: a card per row, and a bottom bar with Undo and "Add N to my shelves". Web: a
-// table (Item, Shelf, How long it lasts, Not used?) with the explanation, Undo and Add under it.
+// added". Phone: a card per row, and a bottom bar with "Add N to my shelves". Web: a table (Item,
+// Shelf, How long it lasts, Not used?) with the explanation, Back and Add under it.
 // "Something not working? Tell us" opens a privacy-safe email draft (review-feedback.ts).
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
@@ -89,11 +89,10 @@ function PencilIcon() {
   )
 }
 
-function UndoIcon() {
+function BackIcon() {
   return (
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" className={ICON}>
-      <path d="M9 14L4 9l5-5" />
-      <path d="M4 9h10a6 6 0 010 12h-3" />
+      <path d="M15 5l-7 7 7 7" />
     </svg>
   )
 }
@@ -509,7 +508,7 @@ function ReviewRowView({
   )
 
   const editor = editing !== null && (
-    <div id={editorId} className={wide ? 'col-span-4' : ''}>
+    <div id={editorId} className={wide ? 'col-span-5' : ''}>
       <RowEditor
         row={row}
         today={today}
@@ -526,7 +525,7 @@ function ReviewRowView({
   if (wide) {
     return (
       <li
-        className={`grid grid-cols-[minmax(0,2.4fr)_minmax(0,1.7fr)_minmax(0,1.7fr)_minmax(0,1fr)] items-center gap-x-5 gap-y-3 border-t border-line px-4 py-4 ${
+        className={`grid grid-cols-[minmax(0,2.4fr)_minmax(0,1.7fr)_minmax(0,1.7fr)_minmax(0,1fr)_auto] items-center gap-x-5 gap-y-3 border-t border-line px-4 py-4 ${
           added ? '' : 'opacity-60'
         }`}
       >
@@ -534,7 +533,6 @@ function ReviewRowView({
           {include}
           {icon}
           {name}
-          {edit}
         </div>
         <div className="flex min-w-0 flex-col gap-1">
           {tops}
@@ -542,6 +540,7 @@ function ReviewRowView({
         </div>
         <EstimateBox row={row} today={today} onChange={onChange} />
         <GiftToggle row={row} onChange={onChange} />
+        {edit}
         {editor}
       </li>
     )
@@ -599,6 +598,7 @@ export function ReviewStep({
   saving,
   onRows,
   onAdd,
+  onBack,
 }: {
   rows: ReviewRow[]
   items: readonly Item[]
@@ -609,13 +609,12 @@ export function ReviewStep({
   saving: boolean
   onRows: (rows: ReviewRow[]) => void
   onAdd: () => void
+  onBack: () => void
 }) {
   // Only one editor is open at a time.
   const [editing, setEditing] = useState<{ key: string; focus: FocusTarget } | null>(null)
   const editButtons = useRef(new Map<string, HTMLButtonElement>())
   const returnFocusTo = useRef<string | null>(null)
-  // Undo: the rows before each change, newest last.
-  const [history, setHistory] = useState<ReviewRow[][]>([])
   const toCheck = rows.filter(needsCheck).length
   const [tab, setTab] = useState<'check' | 'all'>(() => (toCheck > 0 ? 'check' : 'all'))
   const [ref] = useState(() => makeRef())
@@ -633,14 +632,7 @@ export function ReviewStep({
     setEditing(null)
   }
   const change = (next: ReviewRow) => {
-    setHistory((past) => [...past, rows])
     onRows(rows.map((r) => (r.key === next.key ? next : r)))
-  }
-  const undo = () => {
-    const previous = history.at(-1)
-    if (!previous) return
-    setHistory((past) => past.slice(0, -1))
-    onRows(previous)
   }
 
   const adding = rows.filter(isAdded).length
@@ -708,15 +700,14 @@ export function ReviewStep({
     </>
   )
 
-  const undoButton = (
+  const backButton = (
     <Button
-      onPress={undo}
-      isDisabled={history.length === 0}
-      aria-label="Undo"
-      className={`inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-edge bg-surface px-4 font-semibold text-ink data-disabled:opacity-50 data-hovered:bg-surface-2 ${FOCUS} ${wide ? '' : 'w-[52px] px-0'}`}
+      onPress={onBack}
+      aria-label="Back"
+      className={`inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-edge bg-surface px-4 font-semibold text-ink data-hovered:bg-surface-2 ${FOCUS}`}
     >
-      <UndoIcon />
-      {wide && 'Undo'}
+      <BackIcon />
+      Back
     </Button>
   )
   const addButton = (
@@ -757,12 +748,13 @@ export function ReviewStep({
             </div>
             <div
               aria-hidden="true"
-              className="grid grid-cols-[minmax(0,2.4fr)_minmax(0,1.7fr)_minmax(0,1.7fr)_minmax(0,1fr)] gap-x-5 px-4 pb-2 text-xs font-semibold tracking-wide text-muted uppercase"
+              className="grid grid-cols-[minmax(0,2.4fr)_minmax(0,1.7fr)_minmax(0,1.7fr)_minmax(0,1fr)_auto] gap-x-5 px-4 pb-2 text-xs font-semibold tracking-wide text-muted uppercase"
             >
               <span>Item</span>
               <span>Shelf</span>
               <span>How long it lasts</span>
               <span>Not used?</span>
+              <span aria-hidden="true" />
             </div>
             {panels}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-4">
@@ -771,7 +763,7 @@ export function ReviewStep({
                 are typical for each product; edit any that don&apos;t fit you.
               </p>
               <div className="flex items-center gap-2">
-                {undoButton}
+                {backButton}
                 {addButton}
               </div>
             </div>
@@ -785,13 +777,10 @@ export function ReviewStep({
         <>
           {tabs}
           {panels}
-          {/* Always in view at the bottom: Tell us, then Undo and Add. */}
+          {/* Always in view at the bottom: Tell us, then Add. Back is in the phone header. */}
           <div className="sticky bottom-0 -mb-4 flex flex-col gap-1 bg-bg pt-1 pb-3">
             <TellUs href={tellUs} />
-            <div className="flex gap-2">
-              {undoButton}
-              {addButton}
-            </div>
+            <div className="flex gap-2">{addButton}</div>
             {editing !== null && (
               <p className="m-0 text-sm text-muted">Finish editing to add your items.</p>
             )}

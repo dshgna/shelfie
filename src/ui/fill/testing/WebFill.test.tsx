@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createMemoryItemRepository } from '../../../storage/memory-repository'
 import { setWide } from '../../auth/testing/helpers'
-import { ADD_LINE, ADD_TITLE, NAME_NEEDED } from '../AddItemsScreen'
+import { ADD_LINE, ADD_TITLE } from '../AddItemsScreen'
 import { FillDialog } from '../FillDialog'
 import type { WiredMethodId } from '../import-methods'
 import { PASTE_LINE, PASTE_PRIVACY, PASTE_TITLE } from '../PasteScreen'
@@ -32,19 +32,12 @@ function open(now: readonly WiredMethodId[] = ['paste', 'add'], wide = true) {
   return { dialog, repository, user: userEvent.setup() }
 }
 
-/** The form's "+ Add item" (the method row has an "Add item" tile too). */
-const addButton = (dialog: HTMLElement) =>
-  within(within(dialog).getByRole('region', { name: 'Add an item' })).getByRole('button', {
-    name: 'Add item',
-  })
-
 async function addItem(
   user: ReturnType<typeof userEvent.setup>,
   dialog: HTMLElement,
   name: string,
 ) {
   await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), name)
-  await user.click(addButton(dialog))
 }
 
 describe('Choose a method on the web', () => {
@@ -157,7 +150,7 @@ describe('Add each item', () => {
     return view
   }
 
-  it('suggests a shelf from the name, with the likeliest other one and Other shelf', async () => {
+  it('suggests shelves from the name and opens the shelf editor from its Edit control', async () => {
     const { dialog, user } = await openAdd()
     expect(within(dialog).getByText("Type a name and I'll suggest a shelf.")).toBeTruthy()
     await user.type(
@@ -172,16 +165,16 @@ describe('Add each item', () => {
     ])
     expect(radios[0]?.checked).toBe(true)
 
-    await user.click(within(shelves).getByRole('button', { name: 'Other shelf' }))
+    await user.click(within(shelves).getByRole('button', { name: 'Edit shelf' }))
     await act(async () => {
       await new Promise((resolve) => requestAnimationFrame(resolve))
     })
-    expect(within(dialog).getByRole('textbox', { name: 'Other shelf' })).toBe(
+    expect(within(dialog).getByRole('button', { name: /Choose a shelf/ })).toBe(
       document.activeElement,
     )
   })
 
-  it('needs a name, lists what was added with a ×, and counts it on Review', async () => {
+  it('reviews a typed draft directly without a separate Add item action', async () => {
     const { dialog, user } = await openAdd()
     const review = () =>
       within(dialog).getByRole('button', { name: /^Review \d+ items?$/ }) as HTMLButtonElement
@@ -196,30 +189,36 @@ describe('Add each item', () => {
     await user.click(review())
     expect(within(dialog).getByText('Add at least one item to review.')).toBeTruthy()
     expect(within(dialog).getByRole('textbox', { name: 'Name' })).toBe(document.activeElement)
-    await user.click(addButton(dialog))
-    expect(within(dialog).getByText(NAME_NEEDED)).toBeTruthy()
 
     await user.type(within(dialog).getByRole('textbox', { name: 'Brand' }), 'Fernleaf')
     await user.type(within(dialog).getByRole('textbox', { name: 'Size' }), '200 ml')
     await user.click(within(dialog).getByRole('button', { name: /^One more/ }))
     await addItem(user, dialog, 'Rice Toner')
-    expect(within(dialog).getByRole('textbox', { name: 'Name' })).toBe(document.activeElement)
-    await addItem(user, dialog, 'Candle')
-
-    expect(within(dialog).getByRole('heading', { name: 'Added so Far (2)' })).toBeTruthy()
-    expect(within(dialog).getByText('Fernleaf · 200 ml · ×2 · Skincare › Toner')).toBeTruthy()
-    // No shelf suggested: the fallback shelf, flagged for Review.
-    expect(within(dialog).getByText('×1 · Household Cleaning › Other')).toBeTruthy()
-    expect(review().textContent).toBe('Review 2 items')
-
-    await user.click(within(dialog).getByRole('button', { name: 'Remove Candle' }))
-    expect(within(dialog).getByRole('heading', { name: 'Added so Far (1)' })).toBeTruthy()
     await user.click(review())
     expect(await within(dialog).findByRole('heading', { name: 'Review 1 Item' })).toBeTruthy()
-    await user.click(within(dialog).getByRole('button', { name: 'Edit details of Rice Toner' }))
-    const editor = within(dialog).getByRole('group', { name: 'Details of Rice Toner' })
-    expect(within(editor).getByLabelText('Name')).toBeTruthy()
-    expect(within(editor).getByLabelText('Quantity')).toBeTruthy()
+    await user.click(within(dialog).getByRole('button', { name: 'Back' }))
+    expect(within(dialog).getByRole('heading', { name: 'Added so Far (1)' })).toBeTruthy()
+    await user.click(within(dialog).getByRole('button', { name: 'Review 1 item' }))
+    expect(await within(dialog).findByRole('heading', { name: 'Review 1 Item' })).toBeTruthy()
+    expect(within(dialog).getByText('Rice Toner')).toBeTruthy()
+    expect(within(dialog).getByText('Fernleaf · 200 ml')).toBeTruthy()
+    expect(within(dialog).getByText(/2 bought/)).toBeTruthy()
+  })
+
+  it('automatically adds a complete local link read to Added so far', async () => {
+    const { dialog, user } = await openAdd()
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Product link (optional)' }),
+      'https://shop.example/products/ecover-toothpaste-100ml',
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Read link' }))
+    expect(within(dialog).getByRole('heading', { name: 'Added so Far (1)' })).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Review 1 item' })).toBeTruthy()
+    expect(
+      within(within(dialog).getByRole('region', { name: 'Add an item' })).queryByRole('button', {
+        name: 'Add item',
+      }),
+    ).toBeNull()
   })
 })
 

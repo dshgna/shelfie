@@ -1,7 +1,7 @@
-// "Add each item" in Fill my shelves (design 2d, web, 8 Dec 2026): items typed in one at a time
-// go into an "Added so far" list, then through Review like any other import. Each one becomes a
-// raw row in the reader's reply shape (read-orders.ts), so normRow cleans it and Review, Done and
-// adding work on it unchanged. Nothing is saved until the person adds the rows from Review.
+// "Add each item" in Fill my shelves (design 2d): completed link reads go into an "Added so far"
+// list, while typed drafts go straight through Review. Each one becomes a raw row in the reader's
+// reply shape (read-orders.ts), so normRow cleans it and Review, Done and adding work unchanged.
+// Nothing is saved until the person adds the rows from Review.
 
 import type { IsoDate } from '../../domain/dates'
 import { FALLBACK_SHELF, type Shelf } from '../../domain/import-rows'

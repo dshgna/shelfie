@@ -39,9 +39,11 @@ import {
   JarBubble,
   MainAction,
   MethodRow,
+  MethodIcon,
   PhoneMethodRow,
   PANEL,
   PrivacyNote,
+  PRIMARY_LG,
   SECONDARY_LG,
 } from './ImportLayout'
 import type { ImportMethod, ImportMethodId } from './import-methods'
@@ -69,6 +71,7 @@ export const NAME_NEEDED = 'Type a name, or paste a link above.'
 export const NAME_TOO_LONG = 'Keep the name under 150 characters.'
 export const SIZE_UNREADABLE = 'Use a size like 250 ml, 100 g or 3 x 433 ml.'
 export const SIZE_MISSING_WARNING = "Found the name but not the size. Fill in what's missing."
+export const BRAND_MISSING_WARNING = "Shelfie couldn't find the brand. Fill it in if you know it."
 export const BOUGHT_IN_FUTURE = "Bought can't be in the future."
 export const SHELF_NEEDED = 'Choose a shelf, or type a new one.'
 export const REVIEW_NEEDS_ITEMS = 'Add at least one item to review.'
@@ -166,7 +169,7 @@ export function AddItemsScreen({
   today: IsoDate
   items: readonly AddedItem[]
   onItems: (items: AddedItem[]) => void
-  onReview: () => void
+  onReview: (items: AddedItem[]) => void
   onChoose: (id: ImportMethodId) => void
   reader?: ProductLinkReader
 }) {
@@ -179,13 +182,14 @@ export function AddItemsScreen({
   const [count, setCount] = useState(MIN_HOW_MANY)
   const [countEdited, setCountEdited] = useState(false)
   const [customShelf, setCustomShelf] = useState('')
-  /** The shelf the person chose (a chip or Other shelf); null follows the suggestion. */
+  /** The shelf the person chose (a chip or the editor); null follows the suggestion. */
   const [picked, setPicked] = useState<Shelf | null>(null)
-  const [otherOpen, setOtherOpen] = useState(false)
+  const [shelfEditorOpen, setShelfEditorOpen] = useState(false)
   const [errors, setErrors] = useState<
     Partial<Record<'link' | 'name' | 'size' | 'bought' | 'shelf' | 'review' | 'save', string>>
   >({})
   const [sizeWarning, setSizeWarning] = useState<string | undefined>()
+  const [brandWarning, setBrandWarning] = useState<string | undefined>()
   const [reading, setReading] = useState(false)
   const [pageText, setPageText] = useState('')
   const [announcement, setAnnouncement] = useState('')
@@ -217,6 +221,55 @@ export function AddItemsScreen({
     })
   }
 
+  const resetDraft = () => {
+    setProductLink('')
+    setFilledFrom(undefined)
+    setName('')
+    setBrand('')
+    setSize('')
+    setBoughtAt(today)
+    setCount(MIN_HOW_MANY)
+    setCountEdited(false)
+    setPicked(null)
+    setShelfEditorOpen(false)
+    setCustomShelf('')
+    setSizeWarning(undefined)
+    setBrandWarning(undefined)
+    setPageText('')
+    setErrors({})
+  }
+
+  const stageItem = (item: AddedItem): boolean => {
+    const next = [...items, item]
+    try {
+      onItems(next)
+    } catch {
+      console.error('Shelfie: could not add the item to the review list')
+      setFieldError('save', ADD_FAILED)
+      return false
+    }
+    setAnnouncement(`Added ${item.name}. ${next.length} so far.`)
+    resetDraft()
+    nameRef.current?.focus()
+    return true
+  }
+
+  const makeItem = (
+    values: Pick<AddedItem, 'name' | 'brand' | 'size' | 'count' | 'shelf' | 'sure'> & {
+      link?: string
+    },
+  ): AddedItem => ({
+    key: `added-${nextKey.current++}`,
+    name: values.name.trim(),
+    brand: values.brand,
+    size: values.size,
+    count: values.count,
+    boughtAt,
+    shelf: values.shelf,
+    sure: values.sure,
+    ...(values.link ? { link: values.link } : {}),
+  })
+
   const readLink = async () => {
     const url = cleanProductLink(productLink)
     if (!url) {
@@ -228,11 +281,18 @@ export function AddItemsScreen({
     setFieldError('link', undefined)
     setReading(true)
     try {
-      const result =
-        typeof navigator !== 'undefined' && !navigator.onLine
-          ? { status: 'offline' as const }
-          : await reader.read(url)
+      const result = await reader.read(url)
       if (result.status === 'needs-ai') {
+        if (result.details) {
+          if (name.trim() === '') setName(result.details.name)
+          if (brand.trim() === '') setBrand(result.details.brand)
+          if (size.trim() === '') setSize(result.details.size)
+          if (!countEdited && result.details.count !== undefined) {
+            setCount(clampHowMany(result.details.count))
+          }
+          setFilledFrom(result.details.shop)
+          setProductLink(result.details.link ?? url)
+        }
         if (result.pageText.trim() === '') setFieldError('link', PRODUCT_LINK_ASK_FAILED)
         else setPageText(result.pageText)
         return
@@ -262,14 +322,46 @@ export function AddItemsScreen({
         linkRef.current?.focus()
         return
       }
+      const nextName = name.trim() === '' ? details.name : name
+      const nextBrand = brand.trim() === '' ? details.brand : brand
+      const nextSize = size.trim() === '' ? details.size : size
+      const nextCount =
+        !countEdited && details.count !== undefined ? clampHowMany(details.count) : count
+      const nextLink = details.link ?? url
+      const nextSuggestions = suggestShelves(nextName)
+      const nextShelf = picked ?? nextSuggestions[0] ?? UNSURE_SHELF
+      const canStage =
+        result.status === 'found' &&
+        nextName.trim() !== '' &&
+        nextName.length <= ADD_NAME_LIMIT &&
+        nextBrand.trim() !== '' &&
+        nextSize.trim() !== '' &&
+        SIZE_PATTERN.test(nextSize.trim()) &&
+        (!shelfEditorOpen || picked !== null) &&
+        (web || boughtAt <= today)
+      if (canStage) {
+        stageItem(
+          makeItem({
+            name: nextName,
+            brand: nextBrand,
+            size: nextSize,
+            count: nextCount,
+            shelf: nextShelf,
+            sure: picked !== null || nextSuggestions.length > 0,
+            link: nextLink,
+          }),
+        )
+        return
+      }
       if (name.trim() === '') setName(details.name)
       if (brand.trim() === '') setBrand(details.brand)
       if (size.trim() === '') setSize(details.size)
-      if (!countEdited && details.count !== undefined) setCount(clampHowMany(details.count))
-      setProductLink(details.link ?? url)
+      if (!countEdited && details.count !== undefined) setCount(nextCount)
+      setProductLink(nextLink)
       setFilledFrom(details.shop)
       setPageText('')
       setSizeWarning(result.status === 'partial' ? SIZE_MISSING_WARNING : undefined)
+      setBrandWarning(nextBrand.trim() === '' ? BRAND_MISSING_WARNING : undefined)
       setFieldError('name', undefined)
       setFieldError('size', undefined)
     } catch {
@@ -295,12 +387,44 @@ export function AddItemsScreen({
         return
       }
       const details = result.details
+      const nextName = name.trim() === '' ? details.name : name
+      const nextBrand = brand.trim() === '' ? details.brand : brand
+      const nextSize = size.trim() === '' ? details.size : size
+      const nextCount =
+        !countEdited && details.count !== undefined ? clampHowMany(details.count) : count
+      const nextSuggestions = suggestShelves(nextName)
+      const nextShelf = picked ?? nextSuggestions[0] ?? UNSURE_SHELF
+      const nextLink = cleanProductLink(productLink) ?? undefined
+      const canStage =
+        result.status === 'found' &&
+        nextName.trim() !== '' &&
+        nextName.length <= ADD_NAME_LIMIT &&
+        nextBrand.trim() !== '' &&
+        nextSize.trim() !== '' &&
+        SIZE_PATTERN.test(nextSize.trim()) &&
+        (!shelfEditorOpen || picked !== null) &&
+        (web || boughtAt <= today)
+      if (canStage) {
+        stageItem(
+          makeItem({
+            name: nextName,
+            brand: nextBrand,
+            size: nextSize,
+            count: nextCount,
+            shelf: nextShelf,
+            sure: picked !== null || nextSuggestions.length > 0,
+            ...(nextLink ? { link: nextLink } : {}),
+          }),
+        )
+        return
+      }
       if (name.trim() === '') setName(details.name)
       if (brand.trim() === '') setBrand(details.brand)
       if (size.trim() === '') setSize(details.size)
-      if (!countEdited && details.count !== undefined) setCount(clampHowMany(details.count))
+      if (!countEdited && details.count !== undefined) setCount(nextCount)
       setFilledFrom(details.shop)
       setSizeWarning(result.status === 'partial' ? SIZE_MISSING_WARNING : undefined)
+      setBrandWarning(nextBrand.trim() === '' ? BRAND_MISSING_WARNING : undefined)
       setPageText('')
     } catch (error) {
       console.error('Shelfie: product page text reader failed', error)
@@ -310,16 +434,19 @@ export function AddItemsScreen({
     }
   }
 
-  const add = () => {
+  const validateDraft = (): AddedItem | undefined => {
     const nextErrors: typeof errors = {}
     if (errors.link) nextErrors.link = errors.link
+    if (productLink.trim() !== '' && !cleanProductLink(productLink)) {
+      nextErrors.link = PRODUCT_LINK_INVALID
+    }
     if (name.trim() === '') nextErrors.name = NAME_NEEDED
     else if (name.length > ADD_NAME_LIMIT) nextErrors.name = NAME_TOO_LONG
     if (size.trim() !== '' && !SIZE_PATTERN.test(size.trim())) {
       nextErrors.size = SIZE_UNREADABLE
     }
     if (!web && boughtAt > today) nextErrors.bought = BOUGHT_IN_FUTURE
-    if (otherOpen && picked === null) nextErrors.shelf = SHELF_NEEDED
+    if (shelfEditorOpen && picked === null) nextErrors.shelf = SHELF_NEEDED
     setErrors(nextErrors)
     const first = [
       ['link', linkRef],
@@ -331,53 +458,48 @@ export function AddItemsScreen({
     const focusField = first.find(([field]) => nextErrors[field] !== undefined)
     if (focusField) {
       focusField[1].current?.focus()
-      return
+      return undefined
     }
-    const item: AddedItem = {
-      key: `added-${nextKey.current++}`,
-      name: name.trim(),
+    return makeItem({
+      name,
       brand,
       size,
       count,
-      boughtAt,
       shelf: shelf ?? UNSURE_SHELF,
       sure: picked !== null || suggested.length > 0,
       ...(cleanProductLink(productLink) ? { link: cleanProductLink(productLink) } : {}),
-    }
-    const next = [...items, item]
-    try {
-      onItems(next)
-    } catch {
-      console.error('Shelfie: could not add the item to the review list')
-      setFieldError('save', ADD_FAILED)
-      return
-    }
-    setAnnouncement(`Added ${item.name}. ${next.length} so far.`)
-    setProductLink('')
-    setFilledFrom(undefined)
-    setName('')
-    setBrand('')
-    setSize('')
-    setBoughtAt(today)
-    setCount(MIN_HOW_MANY)
-    setCountEdited(false)
-    setPicked(null)
-    setOtherOpen(false)
-    setCustomShelf('')
-    setSizeWarning(undefined)
-    setPageText('')
-    setErrors({})
-    nameRef.current?.focus()
+    })
   }
 
   const review = () => {
-    if (items.length === 0) {
+    const hasDraft =
+      name.trim() !== '' ||
+      brand.trim() !== '' ||
+      size.trim() !== '' ||
+      productLink.trim() !== '' ||
+      boughtAt !== today ||
+      countEdited ||
+      picked !== null ||
+      shelfEditorOpen
+    const draft = hasDraft ? validateDraft() : undefined
+    if (hasDraft && !draft) return
+    const toReview = draft ? [...items, draft] : [...items]
+    if (toReview.length === 0) {
       setFieldError('review', REVIEW_NEEDS_ITEMS)
       nameRef.current?.focus()
       return
     }
     setFieldError('review', undefined)
-    onReview()
+    if (draft) {
+      try {
+        onItems(toReview)
+      } catch {
+        console.error('Shelfie: could not add the item to the review list')
+        setFieldError('save', ADD_FAILED)
+        return
+      }
+    }
+    onReview(toReview)
   }
 
   const remove = (key: string) => {
@@ -389,42 +511,40 @@ export function AddItemsScreen({
     else nameRef.current?.focus()
   }
 
-  const openOther = () => {
-    setOtherOpen(true)
-    setPicked(null)
+  const editShelf = () => {
+    const currentShelf = picked ?? shelf
+    setShelfEditorOpen((open) => !open)
+    setPicked(picked ?? (suggested.length > 0 ? (currentShelf ?? null) : null))
     setCustomShelf('')
-    // After the lists render.
-    requestAnimationFrame(() => customShelfRef.current?.focus())
+    if (!shelfEditorOpen) {
+      requestAnimationFrame(() => shelfRef.current?.focus())
+    }
   }
 
   const current = picked ?? shelf ?? { category: 'kitchen' as const, group: firstGroup('kitchen') }
   const privacy = <PrivacyNote>{LINK_PRIVACY}</PrivacyNote>
+  const reviewCount = items.length + (name.trim() !== '' ? 1 : 0)
   const linkField = (
     <div className="flex flex-col gap-2">
-      <div className="flex items-end gap-2">
-        <div className="min-w-0 flex-1">
-          <TextInput
-            label="Product link (optional)"
-            value={productLink}
-            onChange={(value) => {
-              setProductLink(value)
-              setFilledFrom(undefined)
-              setSizeWarning(undefined)
-              setPageText('')
-              if (cleanProductLink(value)) setFieldError('link', undefined)
-            }}
-            placeholder="https://"
-            maxLength={2048}
-            error={errors.link}
-            success={filledFrom && !sizeWarning ? `Filled in from ${filledFrom}` : undefined}
-            inputRef={linkRef}
-          />
-        </div>
-        <Button
-          onPress={() => void readLink()}
-          isDisabled={reading}
-          className={`${SECONDARY_LG} flex-none`}
-        >
+      <TextInput
+        label="Product link (optional)"
+        value={productLink}
+        onChange={(value) => {
+          setProductLink(value)
+          setFilledFrom(undefined)
+          setSizeWarning(undefined)
+          setBrandWarning(undefined)
+          setPageText('')
+          if (value.trim() === '' || cleanProductLink(value)) setFieldError('link', undefined)
+        }}
+        placeholder="https://"
+        maxLength={2048}
+        error={errors.link}
+        success={filledFrom && !sizeWarning ? `Filled in from ${filledFrom}` : undefined}
+        inputRef={linkRef}
+      />
+      <div className="flex">
+        <Button onPress={() => void readLink()} isDisabled={reading} className={PRIMARY_LG}>
           Read link
         </Button>
       </div>
@@ -478,9 +598,13 @@ export function AddItemsScreen({
           <TextInput
             label="Brand"
             value={brand}
-            onChange={setBrand}
+            onChange={(value) => {
+              setBrand(value)
+              if (value.trim() !== '') setBrandWarning(undefined)
+            }}
             placeholder="Optional"
             maxLength={MAX_LENGTH.brand}
+            warning={brandWarning}
           />
           <TextInput
             label="Size"
@@ -548,7 +672,7 @@ export function AddItemsScreen({
         </div>
 
         <RadioGroup
-          value={picked ? keyOf(picked) : otherOpen ? null : shelf ? keyOf(shelf) : null}
+          value={picked ? keyOf(picked) : shelfEditorOpen ? null : shelf ? keyOf(shelf) : null}
           onChange={(value) => {
             const chosen = chips.find((chip) => keyOf(chip) === value)
             if (chosen) {
@@ -568,37 +692,40 @@ export function AddItemsScreen({
               </span>
             )}
             {chips.map((chip) => (
-              <Radio
-                key={keyOf(chip)}
-                value={keyOf(chip)}
-                className={({ isSelected }) =>
-                  `inline-flex min-h-[44px] cursor-default items-center gap-[5px] rounded-full border px-3 text-[13px] leading-none font-semibold whitespace-nowrap ${
-                    isSelected
-                      ? 'border-accent bg-accent text-surface'
-                      : 'border-edge bg-surface text-ink hover:bg-surface-2'
-                  } ${FOCUS_LABEL}`
-                }
-              >
-                {({ isSelected }) => (
-                  <>
-                    {isSelected && <Icon name="check" size={14} />}
-                    {shelfLabel(chip)}
-                  </>
+              <span key={keyOf(chip)} className="inline-flex items-center gap-1">
+                <Radio
+                  value={keyOf(chip)}
+                  className={({ isSelected }) =>
+                    `inline-flex min-h-[44px] cursor-default items-center gap-[5px] rounded-full border px-3 text-[13px] leading-none font-semibold whitespace-nowrap ${
+                      isSelected
+                        ? 'border-accent bg-accent text-surface'
+                        : 'border-edge bg-surface text-ink hover:bg-surface-2'
+                    } ${FOCUS_LABEL}`
+                  }
+                >
+                  {({ isSelected }) => (
+                    <>
+                      {isSelected && <Icon name="check" size={14} />}
+                      {shelfLabel(chip)}
+                    </>
+                  )}
+                </Radio>
+                {shelf && same(chip, shelf) && (
+                  <Button
+                    onPress={editShelf}
+                    aria-label="Edit shelf"
+                    aria-expanded={shelfEditorOpen}
+                    className={`grid size-[44px] flex-none place-items-center rounded-xl border border-edge bg-surface text-ink hover:bg-surface-2 ${FOCUS}`}
+                  >
+                    <MethodIcon name="pencil" size={18} />
+                  </Button>
                 )}
-              </Radio>
+              </span>
             ))}
-            <Button
-              onPress={openOther}
-              aria-expanded={otherOpen}
-              className={`inline-flex min-h-[44px] items-center gap-[5px] rounded-full border border-dashed border-edge bg-surface px-3 text-[13px] leading-none font-semibold whitespace-nowrap text-ink hover:bg-surface-2 ${FOCUS}`}
-            >
-              <Icon name="plus" size={14} />
-              Other shelf
-            </Button>
           </div>
         </RadioGroup>
 
-        {otherOpen && (
+        {shelfEditorOpen && (
           <div className="grid gap-3 md:grid-cols-2">
             <FieldSelect
               label="Choose a shelf"
@@ -645,25 +772,15 @@ export function AddItemsScreen({
           </div>
         )}
 
-        <div>
-          <Button
-            onPress={add}
-            className={SECONDARY_LG}
-            aria-describedby={errors.save ? 'add-item-save-error' : undefined}
+        {errors.save && (
+          <p
+            id="add-item-save-error"
+            role="alert"
+            className="m-0 text-sm font-semibold text-danger"
           >
-            <Icon name="plus" />
-            Add item
-          </Button>
-          {errors.save && (
-            <p
-              id="add-item-save-error"
-              role="alert"
-              className="m-0 mt-1.5 text-sm font-semibold text-danger"
-            >
-              {errors.save}
-            </p>
-          )}
-        </div>
+            {errors.save}
+          </p>
+        )}
         <p aria-live="polite" className="sr-only">
           {announcement}
         </p>
@@ -714,7 +831,7 @@ export function AddItemsScreen({
 
       <div className="flex flex-col items-end gap-1">
         <MainAction
-          label={`Review ${items.length} item${items.length === 1 ? '' : 's'}`}
+          label={`Review ${reviewCount} item${reviewCount === 1 ? '' : 's'}`}
           onPress={review}
           sparkle={false}
         />

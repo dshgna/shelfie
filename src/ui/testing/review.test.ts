@@ -159,6 +159,8 @@ describe('editing a row', () => {
       name: 'Lemon Washing-Up Liquid',
       brand: 'Brightwell',
       size: '500 ml',
+      ecoFriendly: false,
+      rooms: [],
       count: '2',
       bought: plusDays(TODAY, -5),
       category: 'kitchen',
