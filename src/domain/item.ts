@@ -173,7 +173,10 @@ export interface Item {
   group: Group
   /** Where it is kept, e.g. "Bathroom shelf"; '' when not set (prototype `loc`). */
   location: string
-  /** How many are in stock (prototype `qty`). Whole number, 0 or more: checked by validateItem. */
+  /**
+   * Units in stock, or packs bought when packSize is set. Whole number, 0 or more.
+   * Checked by validateItem.
+   */
   quantity: number
   /**
    * Pieces per pack. When set, `quantity` is packs bought and `piecesLeft` is the current stock.

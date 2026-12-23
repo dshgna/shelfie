@@ -233,6 +233,7 @@ export function buildNew(
     errors.fields.packSize = 'Pack of must be a whole number, 1 or more.'
   }
   if (
+    isValidRecordQuantity(count) &&
     packSize !== undefined &&
     Number.isSafeInteger(packSize) &&
     packSize > 0 &&

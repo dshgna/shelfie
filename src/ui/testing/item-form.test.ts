@@ -338,6 +338,15 @@ describe('buildNew', () => {
       expect(result.errors.fields.count).toBe('This must be a whole number, 1 or more.')
   })
 
+  it('does not report a pack-size error when the count is invalid', () => {
+    const result = buildNew(addValues({ count: '', packSize: '9' }), IDS, 'home', TODAY)
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.errors.fields.count).toBe('This must be a whole number, 1 or more.')
+      expect(result.errors.fields.packSize).toBeUndefined()
+    }
+  })
+
   it('reports a bought date that is not a real date', () => {
     const result = buildNew(addValues({ bought: '2026-02-30' }), IDS, 'home', TODAY)
     expect(result.ok).toBe(false)

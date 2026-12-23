@@ -135,6 +135,16 @@ describe('estimates', () => {
     }
     expect(estimateText(r, TODAY)).toBe('About 14 of 18 pieces left')
   })
+
+  it('does not report a pack-size error when the edited count is invalid', () => {
+    const r = row({ count: 2, packSize: 9 })
+    const result = applyEdit(r, { ...editorValues(r, TODAY), count: '' }, TODAY)
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.errors.fields.count).toBe('This must be a whole number, 1 or more.')
+      expect(result.errors.fields.packSize).toBeUndefined()
+    }
+  })
 })
 
 describe('isAdded and matchFor', () => {

@@ -155,7 +155,11 @@ export function applyEdit(row: ReviewRow, values: FormValues, today: IsoDate): E
     (packSize === undefined || !Number.isSafeInteger(packSize) || packSize < 1)
   ) {
     errors.fields.packSize = 'Pack of must be a whole number, 1 or more.'
-  } else if (packSize !== undefined && !Number.isSafeInteger(count * packSize)) {
+  } else if (
+    isValidRecordQuantity(count) &&
+    packSize !== undefined &&
+    !Number.isSafeInteger(count * packSize)
+  ) {
     errors.fields.packSize = 'The total number of pieces is too large.'
   }
   if (!isValidIsoDate(bought)) {
